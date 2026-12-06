@@ -896,6 +896,7 @@ static void seq_start(void)
 {
     uint32_t i;
     crew_phase=0;
+    block_party_phase = 0;
     midi_grid_reset();
     /* A MIDI START within SONG must keep the original working motion
      * baseline, not take a new one from the playing source. */
@@ -1522,7 +1523,11 @@ static void events_block(uint32_t n)
         arp_step(&trk[i], arp_n, clock_mode && song.playing ? arp_n : n);
     }
     /* Q32 four-quarter phrase; audio-owned, never driven by UI redraw count. */
-    crew_phase +=(((uint64_t)(clock_mode && song.playing ? seq_n : n)<<30) / (clock_mode && song.playing ? MIDI_CLOCK_GRID : beat_samples()));
+    uint64_t bar_delta = ((uint64_t)(clock_mode && song.playing ? seq_n : n) << 30) /
+        (clock_mode && song.playing ? MIDI_CLOCK_GRID : beat_samples());
+    crew_phase += bar_delta;
+    if (song.playing)
+        block_party_phase += bar_delta;
     beat_pos += clock_mode ? midi_grid_advance(&midi_beat_grid, seq_n, 0u) : n; /* ARP LED beat */
     if (beat_pos >= beat_samples()) {
         beat_pos -= beat_samples();

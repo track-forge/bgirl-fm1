@@ -415,6 +415,7 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 #include "arp_dance.h"
 static int16_t stage_voc_off[NTRK]; /* live bypass; never changes the assigned carrier */
 #include "crew_activity.h"
+#include "block_party.h"
 
 /* ----------------------------------------------------------- system --- */
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */

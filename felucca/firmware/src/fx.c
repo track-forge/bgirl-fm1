@@ -1253,6 +1253,7 @@ static void mix_block(int32_t *out, uint32_t n)
     uint32_t fx_start = tracing ? fm1_ticks() : 0;
 #endif
     crew_publish(n);
+    block_party_publish(song.playing);
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);

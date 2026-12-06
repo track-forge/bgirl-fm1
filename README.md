@@ -419,3 +419,16 @@ Browser/host evidence only; human art approval and physical-device fit remain
 separate. No project format, demo arrangement, engine/BSP pins or voice budget change.
 
 Browser-shell STUDIO review: [desktop/mobile comparisons, input/accessibility evidence and local recipe](docs/ui/BROWSER_SHELL_VERIFICATION.md). This is browser/host evidence, not physical-device readiness.
+
+## BLOCK PARTY HOME
+
+Choose **MENU → DISPLAY → HOME → BLOCK PARTY** for a procedural crown,
+record grooves and skyline. The choice survives reload; CREW and ARP DANCE
+remain separate views. Normal and LARGE retain the engine knobs and track
+selection.
+
+The scene follows four-quarter bars and four-bar phrases, not SONG rows or
+repeats. STOP, the end of a SONG and external clock loss freeze it. Starting
+from the top or replacing the project resets the scene; external MIDI Continue
+resumes the frozen phase if transport resumes. A count-in does not advance
+the scene before playback starts. ANIM IDLE does not animate it while stopped.
