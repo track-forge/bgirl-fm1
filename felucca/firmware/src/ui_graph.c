@@ -1135,18 +1135,52 @@ static int32_t song_ux(const song_lay_t *L, uint32_t u)   /* 1/48 quarters -> co
         return 0;
     return L->x[i] + (int32_t)sg_muldiv(u - L->u0[i], (uint32_t)(L->x[i + 1u] - L->x[i]), L->u0[i + 1u] - L->u0[i]);
 }
+/* One status for the cards, graph dirty check and all bands of this frame. */
+static uint32_t song_view;
+
+static void song_live_line(int32_t x, int32_t y, int32_t right, uint16_t bg)
+{
+    uint32_t row = chain_now(song_view), next = chain_next(song_view);
+    uint32_t total = chain_total(song_view), clock = chain_clock_label(song_view);
+    char now[26] = "NOW ", cue[24];
+    fmt_int(now + 4, row + 1u);
+    str_cpy(now + str_len(now), "  ", sizeof now - str_len(now));
+    fmt_int(now + str_len(now), total - chain_left(song_view) + 1u);
+    str_cpy(now + str_len(now), "/", sizeof now - str_len(now));
+    fmt_int(now + str_len(now), total);
+    if (clock < NTRK) {
+        str_cpy(now + str_len(now), "  T", sizeof now - str_len(now));
+        fmt_int(now + str_len(now), clock + 1u);
+    } else {
+        str_cpy(now + str_len(now), "  4/4", sizeof now - str_len(now));
+    }
+    if (next < CHAIN_ROWS) {
+        str_cpy(cue, "QUEUED ", sizeof cue);
+        fmt_int(cue + 7, next + 1u);
+        str_cpy(cue + str_len(cue), " NEXT LOOP", sizeof cue - str_len(cue));
+    } else if (row + 1u < chain_count(song_view)) {
+        str_cpy(cue, "AUTO ", sizeof cue);
+        fmt_int(cue + 5, row + 2u);
+        str_cpy(cue + str_len(cue), " END OF ROW", sizeof cue - str_len(cue));
+    } else {
+        str_cpy(cue, "STOP END OF ROW", sizeof cue);
+    }
+    cv_text_on(x, y, &AF_S, now, T_TEXT, bg);
+    cv_text_on(right - text_w(&AF_S, cue), y, &AF_S, cue, next < CHAIN_ROWS ? T_ACCENT : T_MID, bg);
+}
 static uint32_t song_cur(void) { return ui.song_row < chain_config.count ? ui.song_row : chain_config.count; }
 /* the playhead, content px: the playing section's repeats played and its clock track's step in its pattern (-1: none) */
 static int32_t song_playx(const song_lay_t *L)
 {
-    uint32_t r = chain.row, len, idx, reps;
-    const track_t *t = &trk[chain.clk % NTRK];
-    if (!chain.running || r >= L->n)
+    uint32_t r = chain_now(song_view), len, idx, reps;
+    uint32_t clock = chain_clock_label(song_view);
+    const track_t *t = &trk[clock < NTRK ? clock : 0u];
+    if (!song_view || r >= L->n)
         return -1;
     len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
     idx = t->seq_pos >= 0x7FFFFFFFu ? 0u : t->seq_idx % len;
-    reps = chain.config.row[r].repeat ? chain.config.row[r].repeat : 1u;
-    return L->x[r] + (int32_t)sg_muldiv((reps - (chain.remaining <= reps ? chain.remaining : reps)) * len + idx,
+    reps = chain_total(song_view);
+    return L->x[r] + (int32_t)sg_muldiv((reps - chain_left(song_view)) * len + idx,
                                         (uint32_t)(L->x[r + 1u] - L->x[r] - SG_GAP), reps * len);
 }
 /* once a frame: the view toward the cursor's block and the playing one (both when they fit, else the one that moved
@@ -1154,7 +1188,7 @@ static int32_t song_playx(const song_lay_t *L)
  * the frames or ANIM OFF. Returns the view's left edge */
 static int32_t song_follow(const song_lay_t *L)
 {
-    uint32_t c = song_cur(), p = chain.running && chain.row < L->n ? chain.row : 0xFFu;
+    uint32_t c = song_cur(), p = song_view && chain_now(song_view) < L->n ? chain_now(song_view) : 0xFFu;
     int32_t a = L->x[c], b = c < L->n ? L->x[c + 1u] - SG_GAP : L->x[c] + SG_ADDW, tgt = sgv.off, d, m, end;
     int fresh = !sgv.init || ui.frame != sgv.frame + 1u, snap = fresh || ui.force || (ui_prefs & PREF_ANIM_OFF);
     if (sgv.init && sgv.frame == ui.frame)
@@ -1328,7 +1362,7 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_SONG) {
         h ^= ui.song_row * 40503u + chain_config.count * 7919u + ui.song_trk * 3571u;
         h = fnv(h, chain_config.row, sizeof chain_config.row);
-        h ^= chain.running ? (chain.row + 1u) * 104729u + chain.remaining * 1299709u : 0u;
+        h = (h ^ song_view) * 16777619u;
         for (i = 0; i < 4u; i++) h ^= (uint32_t)graph_song_used(i) << (24u + i);
         h += graph_pname_sig;
         {                                            /* the timeline: its view (following, ui_graph.c song_follow), the playhead */
@@ -2289,6 +2323,10 @@ static void graph_song(void)
             if (lx[k] + 3 > last + 4 && lx[k] + 3 + w <= hi && (sp + 2 <= lx[k] + 2 || sp > lx[k] + 4 + w))
                 last = cv_text_on(lx[k] + 3, SG_RY + 4 - AF_S_CAP_Y, &AF_S, a, T_DIM, T_SURF);
         }
+    }
+    if (song_view) {
+        song_live_line(SG_X0, SG_IY - AF_S_CAP_Y - AF_S_CAP_H, hi, T_SURF);
+        return;
     }
     /* one line: the song's length right (where it fits), the selected cell's project left */
     x0 = hi;

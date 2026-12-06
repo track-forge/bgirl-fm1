@@ -32,6 +32,68 @@ static struct {
     uint8_t rec;
     uint32_t carry;
 } chain;
+/* One writer per mailbox: the panel writes requests, transport publishes status.
+ * Status is zero when stopped; its low 24 bits describe the playing row, and
+ * its high byte acknowledges the last panel request. Epoch changes occur only
+ * between runs, while status is zero. An interrupted panel write is harmless:
+ * it retains the old epoch and the next run ignores it. */
+#define CHAIN_NO_TARGET CHAIN_ROWS
+#define CHAIN_STATUS_MASK 0xffffffu
+#define CHAIN_SERIAL_SHIFT 5u
+#define CHAIN_EPOCH_SHIFT 13u
+#define CHAIN_EPOCH_STEP (1u << CHAIN_EPOCH_SHIFT)
+static uint32_t chain_request, chain_epoch, chain_status;
+static uint8_t chain_target, chain_ack;
+
+static uint32_t chain_now(uint32_t status) { return status & 15u; }
+static uint32_t chain_count(uint32_t status) { return ((status >> 4) & 15u) + 1u; }
+static uint32_t chain_left(uint32_t status) { return ((status >> 8) & 15u) + 1u; }
+static uint32_t chain_total(uint32_t status) { return ((status >> 12) & 15u) + 1u; }
+static uint32_t chain_clock_label(uint32_t status) { return (status >> 16) & 7u; }
+static uint32_t chain_next(uint32_t status) { return (status >> 19) & 31u; }
+static uint32_t chain_status_read(void) { return BG_SNAPSHOT_LOAD(&chain_status); }
+
+static void chain_publish(void)
+{
+    uint32_t clock = chain.lane[chain.clk] == CHAIN_SILENT ? NTRK : chain.clk;
+    uint32_t total = chain.config.row[chain.row].repeat;
+    uint32_t status = chain.row | ((chain.config.count - 1u) << 4) |
+        ((chain.remaining - 1u) << 8) | ((total - 1u) << 12) |
+        (clock << 16) | ((uint32_t)chain_target << 19) | ((uint32_t)chain_ack << 24);
+    BG_SNAPSHOT_STORE(&chain_status, status);
+}
+
+/* A rapid detent composes with the previous unacknowledged request, not the
+ * last audio frame. The transport never writes back into the request word. */
+static int chain_queue_turn(int32_t detents)
+{
+    uint32_t epoch = BG_SNAPSHOT_LOAD(&chain_epoch);
+    uint32_t status = chain_status_read();
+    uint32_t prev = BG_SNAPSHOT_LOAD(&chain_request);
+    uint32_t ack = status >> 24, serial = (prev >> CHAIN_SERIAL_SHIFT) & 255u;
+    uint32_t current = chain_now(status), next = chain_next(status);
+    int32_t target;
+    if (epoch != BG_SNAPSHOT_LOAD(&chain_epoch))
+        return 1;
+    if (!status)
+        return 0;
+    if ((prev & ~(CHAIN_EPOCH_STEP - 1u)) == epoch && serial != ack)
+        next = prev & 31u;
+    target = (int32_t)(next < CHAIN_ROWS ? next : current);
+    if (detents < -target)
+        target = 0;
+    else if (detents >= (int32_t)chain_count(status) - target)
+        target = (int32_t)chain_count(status) - 1;
+    else
+        target += detents;
+    serial = (serial + 1u) & 255u;
+    if (serial == ack)
+        serial = (serial + 1u) & 255u;
+    next = (uint32_t)target == current ? CHAIN_NO_TARGET : (uint32_t)target;
+    BG_SNAPSHOT_STORE(&chain_request, epoch | (serial << CHAIN_SERIAL_SHIFT) | next);
+    return 1;
+}
+
 /* a silent lane: its steps (empty: nothing plays) and its timing (a 4/4 bar of 1/16: the section's length when every
  * track is silent) */
 static const step_t chain_silent[NSTEP] = {{{0}}};
@@ -40,6 +102,7 @@ static const step_t chain_silent[NSTEP] = {{{0}}};
 
 static void seq_release(track_t *t);
 static void seq_stop(void);
+static void seq_song_jump_release(track_t *t);
 static uint32_t div_samples(uint32_t div);
 static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t idx);
 
@@ -108,7 +171,7 @@ static const step_t *seq_steps(const track_t *t)
 }
 static void motion_restore(track_t *t);
 /* a section starts (chain_start, chain_tick: once a section, not per block; not inlined: off the audio ISR's loop) */
-static __attribute__((noinline)) void chain_apply(void)
+static __attribute__((noinline)) void chain_apply(int manual)
 {
     uint32_t i;
     const chain_row_t *r = &chain.config.row[chain.row];
@@ -117,7 +180,8 @@ static __attribute__((noinline)) void chain_apply(void)
         track_t *t = &trk[i];
         uint32_t s = r->slot[i];
         chain.lane[i] = (uint8_t)(s < 4u ? s : CHAIN_SILENT);
-        seq_release(t);
+        if (manual) seq_song_jump_release(t);
+        else seq_release(t);
         motion_restore(t);
         if (s < 4u) {
             memcpy(&t->p[P_SLEN], chain.source[s].timing[i], sizeof chain.timing[i]);
@@ -136,20 +200,27 @@ static __attribute__((noinline)) void chain_apply(void)
 static void chain_start(void)
 {
     uint32_t i;
-    if (!chain.armed)
+    if (!chain.armed && !chain.running)
         return;
-    chain.rec = song.rec;
-    song.rec = 0;
-    for (i = 0; i < NTRK; i++) {
-        memcpy(chain.timing[i], &trk[i].p[P_SLEN], sizeof chain.timing[i]);
-        chain.qnt[i] = (uint8_t)trk[i].p[P_SQNT];
+    if (!chain.running) {
+        chain.rec = song.rec;
+        song.rec = 0;
+        for (i = 0; i < NTRK; i++) {
+            memcpy(chain.timing[i], &trk[i].p[P_SLEN], sizeof chain.timing[i]);
+            chain.qnt[i] = (uint8_t)trk[i].p[P_SQNT];
+        }
     }
+    BG_SNAPSHOT_STORE(&chain_status, 0u);
     chain.row = 0;
     chain.remaining = chain.config.row[0].repeat;
     chain.carry = 0;
     chain.running = 1;
     chain.armed = 0;
-    chain_apply();
+    chain_target = CHAIN_NO_TARGET;
+    chain_ack = 0;
+    BG_SNAPSHOT_STORE(&chain_epoch, BG_SNAPSHOT_LOAD(&chain_epoch) + CHAIN_EPOCH_STEP);
+    chain_apply(0);
+    chain_publish();
 }
 static void chain_stop(void)
 {
@@ -163,26 +234,45 @@ static void chain_stop(void)
     }
     song.rec = chain.rec;
     chain.running = 0;
+    BG_SNAPSHOT_STORE(&chain_status, 0u);
 }
 static void chain_tick(uint32_t n)
 {
-    const track_t *t = &trk[chain.clk % NTRK];
-    uint32_t length;
-    if (!chain.running || t->seq_pos >= 0x7FFFFFFFu || t->seq_idx + 1u != (uint32_t)t->p[P_SLEN])
+    const track_t *t;
+    uint32_t length, req, serial;
+    int changed, manual;
+    if (!chain.running)
         return;
+    req = BG_SNAPSHOT_LOAD(&chain_request);
+    serial = (req >> CHAIN_SERIAL_SHIFT) & 255u;
+    changed = (req & ~(CHAIN_EPOCH_STEP - 1u)) == BG_SNAPSHOT_LOAD(&chain_epoch) && serial != chain_ack;
+    if (changed) {
+        uint32_t next = req & 31u;
+        chain_ack = (uint8_t)serial;
+        chain_target = next < chain.config.count && next != chain.row ? (uint8_t)next : CHAIN_NO_TARGET;
+    }
+    t = &trk[chain.clk];
+    if (t->seq_pos >= 0x7FFFFFFFu || t->seq_idx + 1u != (uint32_t)t->p[P_SLEN])
+        goto publish;
     length = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx);
     if (t->seq_pos + n < length)
-        return;
-    if (chain.remaining > 1u) {
+        goto publish;
+    changed = 1;
+    manual = chain_target != CHAIN_NO_TARGET;
+    if (!manual && chain.remaining > 1u) {
         chain.remaining--;
-        return;
+        goto publish;
     }
-    if (chain.row + 1u >= chain.config.count) {
+    if (!manual && chain.row + 1u >= chain.config.count) {
         seq_stop();
         return;
     }
     chain.carry = t->seq_pos + n - length;
-    chain.row++;
+    chain.row = manual ? chain_target : chain.row + 1u;
+    chain_target = CHAIN_NO_TARGET;
     chain.remaining = chain.config.row[chain.row].repeat;
-    chain_apply();
+    chain_apply(manual);
+publish:
+    if (changed)
+        chain_publish();
 }
