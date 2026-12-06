@@ -64,6 +64,34 @@ int main(int argc,char **argv){const char *out=argc>1?argv[1]:"local/stage-rollo
   pal(UI_STUDIO_INDEX);ui_style=style;style_apply();ui_prefs=large?PREF_LARGE:0;
   cur_name="frame-lab-vocoder-clearance";draw(S_ENV);lint();frame_ink_clear(12,50,T_THEME);frame_ink_clear(88,64,T_RHYTHM);frame_ink_clear(176,50,T_THEME);cases++;
  }
+ /* Read back the actual RGB565 graph through all 16 phrase families and
+  * the wrap. A large jump while covered paints only the latest snapshot. */
+ for(int large=0;large<2;large++){
+  for(uint32_t palette=0;palette<NPALETTES;palette++){
+   stage_setup(0);pal(palette);ui_home_view=HV_BLOCK_PARTY;ui_prefs=large?PREF_LARGE:0;
+   for(uint32_t phrase=0;phrase<=16;phrase++){
+    block_party_phase=(uint64_t)phrase<<34;block_party_publish(1);
+    cur_name="block-party";draw(S_ENV);lint();mono_check();cases++;
+    uint32_t tip=(graph_y()+(graph_h()-1)*16/100)*240+120;
+    assert(swap16(host_screen[tip])!=T_BG);
+    if((palette==UI_STUDIO_INDEX || palette==UI_GREY_INDEX) && phrase<3){
+     snprintf(name,sizeof name,"block-party-%u-%s-phrase%u",palette,large?"large":"normal",phrase+1);
+     write_ppm(out,"BLOCK-PARTY",name);
+    }
+   }
+  }
+  pal(UI_STUDIO_INDEX);
+  block_party_phase=UINT64_C(123456789)<<24;block_party_publish(0);
+  draw(S_ENV);uint32_t frozen=bp_graph_paints;
+  for(int frame=0;frame<12;frame++){fm1_ms+=75;ui_draw();}
+  assert(bp_graph_paints==frozen);
+  snprintf(name,sizeof name,"block-party-%s-frozen",large?"large":"normal");
+  write_ppm(out,"BLOCK-PARTY",name);
+  ui.menu=1;ui.force=1;
+  block_party_phase+=UINT64_C(21)<<32;block_party_publish(1);
+  fm1_ms+=500;draw(S_ENV);assert(bp_graph_paints==frozen);
+  ui.menu=0;draw(S_ENV);assert(bp_graph_paints==frozen+1);
+ }
  /* Printable name glyphs, including punctuation/descenders, with four advance prefixes. */
  stage_setup(5);pal(UI_STUDIO_INDEX);
  const char *prefix[]={"","I","A","M"};
