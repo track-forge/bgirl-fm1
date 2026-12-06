@@ -19,8 +19,13 @@ existing [browser song snapshot v1](SONG_SNAPSHOTS.md), not a second player.
    the repeats, and **STOP END OF ROW** stops at the end without a queue.
    A change restarts the destination lanes together. PLAY after STOP starts
    again at row 1. STOP, replacement or MIDI clock loss cancels any queue.
-5. Stop, **Export song**, and import that download to replay. The runtime queue
-   isn't exported. Use `node tools/song-snapshots/song.mjs diff BEFORE AFTER`
+5. In the full section (row 2), turn **K4 DROP** clockwise during loop 1.
+   **DROP / ARMED / NEXT** starts the strip-back on the next clock-lane wrap
+   (loop 2). Turn K4 counterclockwise before that wrap to cancel. During
+   **DROP / ACTIVE / BACK**, either turn is ignored: the top lanes return
+   at the next wrap (loop 3). A queued row change still happens on time.
+6. Stop, **Export song**, and import that download to replay. Neither the runtime queue
+   nor DROP is exported. Use `node tools/song-snapshots/song.mjs diff BEFORE AFTER`
    to compare the musical contents.
 
 At 120 BPM, the straight 16-step 1/16 T1 loop is one 4/4 bar (two seconds).
@@ -29,6 +34,15 @@ bar eight (14 seconds after the opening downbeat). If the 32-step pattern were
 the clock lane, seven loops would take **14 bars**. A repeat is one loop of the
 first non-silent lane, not necessarily a bar. An entirely silent row uses a
 4/4 clock made of sixteen 1/16 steps.
+
+DROP suppresses arranged notes, drum hits and step automation on T3–T6
+for one loop. It leaves T1–T2, live keys and arpeggios alone and lets
+one-shot and effect tails decay. This is not a MIXER mute: saved mutes
+stay in place, the lanes keep advancing, and their next naturally eligible
+steps play when DROP ends. **DROP / N/A** means the song would stop instead
+of entering another loop; a queued destination can make DROP available.
+**DROP / ACTIVE / STOP** means the active loop ends at the song's STOP.
+External clock advances the same boundaries; STOP or clock loss clears DROP.
 
 ## Saved-slot setup and control audit
 
@@ -61,4 +75,4 @@ SONG takes steps, LEN/DIV, swing, gate, quantize, and playable motion/locks
 from the referenced source's corresponding track. It keeps the **current
 sounds**: engine-specific motion is omitted when the source and current
 engines differ. Stop restores working timing/quantize and recording state.
-K2–K4, modified gestures and overlays retain their existing behavior.
+K2/K3, stopped K4, modified gestures and overlays retain their existing behavior.

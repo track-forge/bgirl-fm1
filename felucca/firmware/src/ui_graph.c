@@ -1137,6 +1137,7 @@ static int32_t song_ux(const song_lay_t *L, uint32_t u)   /* 1/48 quarters -> co
 }
 /* One status for the cards, graph dirty check and all bands of this frame. */
 static uint32_t song_view;
+static uint8_t song_drop_view;
 
 static void song_live_line(int32_t x, int32_t y, int32_t right, uint16_t bg)
 {

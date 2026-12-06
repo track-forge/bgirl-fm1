@@ -9012,6 +9012,179 @@ static int test_song_live(void)
     return bad;
 }
 
+static void drop_restart_irq(void)
+{
+    seq_start();                                   /* MIDI START's restart of the armed/running song */
+    events_block(32);
+}
+
+static int test_song_drop(void)
+{
+    int bad = 0, ok;
+    chain_config_t saved;
+    project_store_t before, after;
+    project_store_t slots[4];
+    int16_t route;
+    uint8_t selection;
+    ui_power_on();
+    song.g[G_CLOCK] = 0;
+    for (uint32_t k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        motion_clear(t);
+        track_defaults_steps(t);
+        t->p[P_SLEN] = k == 3 ? 9 : 16;
+        t->p[P_SDIV] = 2;
+        t->p[P_SQNT] = k != 3;
+        t->p[P_SGATE] = 100;
+        t->p[P_REV] = 7;
+        t->step[0] = (step_t){{60 + k}, 1, ST_NOTE, 0, 100, 0, 0, 0};
+        t->step[1] = (step_t){.time = ST_TIE};
+        t->step[2] = t->step[0];
+        step_set_ratchet(&t->step[2], 4);
+        motion_set_enabled(t, 1);
+        motion_set_event(t, 0, P_REV, 38);
+        motion_set_lock(t, 0, P_PAN, 12);
+        if (k == 3) {
+            t->step[5] = t->step[6] = t->step[0];
+            step_set_nudge(&t->step[5], -4);
+            step_set_nudge(&t->step[6], 4);
+        }
+    }
+    trk[5].p[P_MUTE] = 1;
+    project_save(0);
+    chain_defaults(&chain_config);
+    chain_config.count = 3;
+    chain_config.row[0] = chain_row_of(0, 4);
+    chain_config.row[1] = (chain_row_t){{CHAIN_SILENT, CHAIN_SILENT, 0, 0, 0, 0}, 1};
+    chain_config.row[2] = chain_row_of(CHAIN_SILENT, 1);
+    go_page(GR_SONG);
+    ui.song_row = 0;
+    turn(EN_K4, 1);
+    ok = chain_config.row[0].repeat == 5;
+    saved = chain_config;
+    route = song.g[G_ROUTE];
+    selection = song.sel;
+    project_capture(&proj_scratch);
+    ok &= proj_pack(&before, &proj_scratch);
+    memcpy(slots, proj_slot, sizeof slots);
+    press(B_PLAY); events_block(32);
+    btn_down(B_LFO); frame(); turn(EN_K4, 1); btn_up(B_LFO); frame();
+    events_block(32);
+    ok &= drop_probe_phase() == DROP_IDLE;
+    btn_down(B_FX); frame(); turn(EN_K4, 1); btn_up(B_FX);
+    frames(LY_QUIET_MS + 32u);
+    events_block(32);
+    ok &= drop_probe_phase() == DROP_IDLE;
+    turn(EN_K4, 4); turn(EN_K4, 1); turn(EN_K4, -1);
+    events_block(32);
+    ok &= drop_probe_phase() == DROP_IDLE && !memcmp(&saved, &chain_config, sizeof saved);
+    bad += check("SONG DROP: stopped REPS, modifiers, FX cover and rapid cancel", ok);
+
+    turn(EN_K4, 1); events_block(32);
+    ok = drop_probe_phase() == DROP_ARMED && trk[3].p[P_REV] == 38 && trk[3].p[P_PAN] == 12;
+    /* Interrupt a cancellation with the decisive wrap. T4 is mid-step,
+     * and all three queued scheduling mechanisms must be discarded. */
+    trk[3].seq_idx = 4; trk[3].seq_pos = 100;
+    trk[3].nd_late = trk[3].nd_early = trk[3].rat_left = trk[3].nd_fired = 1;
+    host_snapshot_irq_word = &drop_request;
+    host_snapshot_irq = song_wrap_block;
+    turn(EN_K4, -1);
+    ok &= !host_snapshot_irq && drop_probe_phase() == DROP_ACTIVE && chain.remaining == 4;
+    ok &= drop_probe_clean(&trk[3]) && trk[3].seq_idx == 4 && trk[3].seq_pos == 132;
+    ok &= trk[3].p[P_REV] == 7 && trk[5].p[P_MUTE] && trk[0].seq_n;
+    /* Cross into a negatively nudged note while gated. No hit, lock or
+     * queued late/TIME/ratchet work may leak into the restored loop. */
+    uint32_t period = div_samples(2);
+    trk[3].seq_pos = step_samples(&trk[3], period, 4) - 1;
+    events_block(32);
+    ok &= trk[3].seq_idx == 5 && trk[3].seq_pos == 31 && drop_probe_clean(&trk[3]);
+    turn(EN_K4, 1); turn(EN_K4, -1); events_block(32);
+    ok &= drop_probe_phase() == DROP_ACTIVE;
+    song_wrap_block();
+    ok &= drop_probe_phase() == DROP_IDLE && chain.remaining == 3 && drop_probe_clean(&trk[3]);
+    ok &= trk[3].seq_idx == 5 && trk[3].seq_pos == 95 && trk[3].p[P_REV] == 7;
+    trk[3].seq_pos = step_samples(&trk[3], period, 5) - 1;
+    events_block(32);
+    ok &= trk[3].seq_idx == 6 && trk[3].nd_late && !trk[3].seq_n;
+    trk[3].seq_pos = trk[3].nd_late - 1;
+    events_block(32);
+    ok &= trk[3].seq_n && trk[3].seq_notes[0] == 63;
+    bad += check("SONG DROP: IRQ entry wins over incomplete cancel, cleans future work, preserves natural mid-step return", ok);
+
+    /* Inject pitch-sharing owners on the outgoing row; boundary release
+     * must clear only sequencer ownership even on automatic transitions. */
+    chain.remaining = 1;
+    track_t *local = &trk[2], *midi = &trk[3], *arp = &trk[4];
+    song.sel = 2;
+    uint32_t key = white(0);
+    key_down(key);
+    local->seq_notes[0] = kb_note[key];
+    song.g[G_ROUTE] = 1; song.sel = 3;
+    midi_note_event(0, 63, 100);
+    midi->seq_notes[0] = 63;
+    trk_note_on(arp, 64, 100);
+    arp->arp_note = arp->seq_notes[0] = 64;
+    local->seq_n = local->seq_hold = midi->seq_n = midi->seq_hold = arp->seq_n = arp->seq_hold = 1;
+    turn(EN_K4, 1);
+    /* Run the boundary owner in isolation from live input sampling. */
+    track_t *clock = &trk[chain.clk];
+    clock->seq_idx = clock->p[P_SLEN] - 1;
+    clock->seq_pos = step_samples(clock, div_samples(clock->p[P_SDIV]), clock->seq_idx) - 1;
+    chain_tick(32);
+    ok = chain.row == 1 && chain.clk == 2 && drop_probe_phase() == DROP_ACTIVE;
+    ok &= drop_probe_clean(local) && drop_probe_clean(midi) && drop_probe_clean(arp);
+    ok &= gated(local, kb_note[key]) && gated(midi, 63) && gated(arp, 64);
+    key_up(key); midi_note_event(0, 63, 0); arp_off(arp);
+    events_block(32);
+    ok &= local->seq_idx == 0 && drop_probe_clean(local);
+    song_wrap_block();
+    ok &= chain.row == 2 && chain_clock_label(chain_status_read()) == NTRK &&
+          drop_probe_phase() == DROP_UNAVAILABLE;
+    bad += check("SONG DROP: automatic entry protects keyboard/MIDI/ARP pitch owners; T3 drives the return into a silent row", ok);
+
+    turn(EN_K4, 1); events_block(32);
+    turn(EN_K1, -1); events_block(32);
+    ok = drop_probe_phase() == DROP_IDLE;          /* rejected arm must not become armed later */
+    turn(EN_K4, 1); events_block(32);
+    turn(EN_K1, 1); events_block(32);
+    ok &= drop_probe_phase() == DROP_UNAVAILABLE;
+    turn(EN_K4, 1); turn(EN_K1, -1); song_wrap_block();
+    ok &= chain.row == 1 && drop_probe_phase() == DROP_ACTIVE;
+    turn(EN_K1, -1); song_wrap_block();
+    ok &= chain.row == 0 && drop_probe_phase() == DROP_IDLE && trk[3].seq_idx == 0 && trk[3].seq_n;
+    bad += check("SONG DROP: terminal eligibility, queue cancellation, same-block arm and backward jumps", ok);
+
+    host_snapshot_irq_word = &drop_request;
+    host_snapshot_irq = drop_restart_irq;
+    turn(EN_K4, 1);
+    events_block(32);
+    ok = !host_snapshot_irq && drop_probe_phase() == DROP_IDLE;
+    host_snapshot_irq_word = NULL;
+    host_snapshot_irq = NULL;
+    turn(EN_K1, 2); turn(EN_K4, 1); song_wrap_block();
+    ok &= chain.row == 2 && drop_probe_phase() == DROP_ACTIVE_END;
+    song_wrap_block();
+    ok &= !chain_busy() && drop_probe_phase() == DROP_STOPPED;
+    ok &= trk[5].p[P_MUTE] && !memcmp(&saved, &chain_config, sizeof saved);
+    bad += check("SONG DROP: stale publication cannot cross restart; final STOP wins with no arrangement or mute edits", ok);
+    song.g[G_ROUTE] = route;
+    song.sel = selection;
+    project_capture(&proj_scratch);
+    ok = proj_pack(&after, &proj_scratch) && !memcmp(&before, &after, sizeof before) &&
+         !memcmp(slots, proj_slot, sizeof slots);
+    bad += check("SONG DROP: all-six motion/lock/mute payload and named slots remain byte-identical", ok);
+
+    press(B_PLAY); events_block(32);
+    turn(EN_K4, 1); song_wrap_block();
+    ok = drop_probe_phase() == DROP_ACTIVE;
+    project_load(0);
+    events_block(32);
+    ok &= drop_probe_phase() == DROP_STOPPED && !chain_busy();
+    bad += check("SONG DROP: named project load resets active state", ok);
+    chain_defaults(&chain_config);
+    return bad;
+}
+
 /* SONG's lanes drawn (ui_graph.c graph_song): a run of one slot merges into one block (no gap at the boundary), "-" is a
  * gap, the cell selected is THEME (only its section), the playhead crosses all four lanes */
 static int test_song_lanes_drawn(void)
@@ -9981,6 +10154,7 @@ int main(void)
     bad += test_song_timeline();
     bad += test_song_lanes();
     bad += test_song_live();
+    bad += test_song_drop();
     bad += test_song_lanes_drawn();
     bad += test_song_pictures();
     bad += test_head_slot();

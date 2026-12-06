@@ -58,3 +58,17 @@ static uint32_t song_probe(uint32_t *blocks)
     *blocks = n;
     return h;
 }
+
+#ifdef DROP_PHASE_MASK
+/* Fail if the arranged scheduler leaves work that could play after return. */
+static int drop_probe_clean(const track_t *t)
+{
+    return !t->seq_n && !t->seq_hold && !t->rat_left &&
+           !t->nd_late && !t->nd_early && !t->nd_fired;
+}
+
+static uint32_t drop_probe_phase(void)
+{
+    return BG_SNAPSHOT_LOAD(&chain_view) >> 24;
+}
+#endif

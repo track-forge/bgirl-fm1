@@ -1877,8 +1877,10 @@ static void ui_input(void)
             motion_capture(home_trk(k), (uint32_t)(vp - home_trk(k)->p), *vp);   /* (LEVELS: that track's, as MIXER) */
             ml_knob(home_trk(k), (uint32_t)(vp - home_trk(k)->p));
         } else {
-            if (pg->graph != GR_SONG || k != 0u || mom_down() || !chain_queue_turn(s))
-                edit_param(k, s);
+            if (pg->graph == GR_SONG && !mom_down() &&
+                ((k == 0u && chain_queue_turn(s)) || (k == 3u && chain_drop_turn(s))))
+                continue;
+            edit_param(k, s);
         }
     }
     ui_notices();

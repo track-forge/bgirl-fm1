@@ -1076,9 +1076,21 @@ static void draw_columns(void)
         if (used) { val[0] = sl < 4u ? (char)('A' + sl) : '-'; val[1] = 0; }
         else str_cpy(val, "--", sizeof val);
         draw_column(2, "PAT", val, "", used ? VAL(2u) : T_DIM, -1, ICON_X_PATTERN);
-        if (used) fmt_int(val, chain_config.row[row].repeat);
-        else str_cpy(val, "--", sizeof val);
-        draw_column(3, "REPS", val, "", used ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        if (song_view) {
+            const char *state = "OFF", *cue = "";
+            uint16_t color = VAL(3u);
+            switch (song_drop_view) {
+            case DROP_ARMED: state = "ARMED"; cue = "NEXT"; color = T_ACCENT; break;
+            case DROP_ACTIVE: state = "ACTIVE"; cue = "BACK"; color = T_ACCENT; break;
+            case DROP_ACTIVE_END: state = "ACTIVE"; cue = "STOP"; color = T_ACCENT; break;
+            case DROP_UNAVAILABLE: state = "N/A"; color = T_DIM; break;
+            }
+            draw_column(3, "DROP", state, cue, color, -1, ICON_NONE);
+        } else {
+            if (used) fmt_int(val, chain_config.row[row].repeat);
+            else str_cpy(val, "--", sizeof val);
+            draw_column(3, "REPS", val, "", used ? VAL(3u) : T_DIM, -1, ICON_AUTO);
+        }
         return;
     }
     if (cur_page()->graph == GR_EVENTS) {              /* AUTOMATION (ui_events.c): ROW STEP PARAM VALUE */
@@ -1757,7 +1769,9 @@ static void ui_draw_page(uint32_t counting)
     felucca_dbg.stage = 3;
     draw_head();
     felucca_dbg.stage = 4;
-    song_view = !ui.home && cur_page()->graph == GR_SONG ? chain_status_read() & CHAIN_STATUS_MASK : 0u;
+    uint32_t live = !ui.home && cur_page()->graph == GR_SONG ? BG_SNAPSHOT_LOAD(&chain_view) : 0u;
+    song_view = live & CHAIN_STATUS_MASK;
+    song_drop_view = (uint8_t)(live >> 24);
     draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();

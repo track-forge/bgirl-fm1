@@ -1270,13 +1270,14 @@ static void seq_tick(track_t *t, uint32_t n)
     }
     if (!song.playing)
         return;
+    int gated = drop_active() && trk_index(t) >= DROP_FIRST_LANE;
     period = div_samples((uint32_t)t->p[P_SDIV]);
     len = (uint32_t)t->p[P_SLEN];
     len = len ? len : 1u;
     t->seq_pos += n;
     for (;;) {
         uint32_t cur_len = step_samples(t, period, t->seq_idx);
-        if (t->nd_late | t->nd_early)
+        if (!gated && (t->nd_late | t->nd_early))
             seq_nd_due(t, period, len, cur_len, n);
         if (t->seq_pos < cur_len && t->seq_pos != 0x7FFFFFFFu + n)
             break;
@@ -1284,12 +1285,14 @@ static void seq_tick(track_t *t, uint32_t n)
         t->seq_pos = top ? (chain.running ? chain.carry : 0u) : t->seq_pos - cur_len;
         t->seq_idx = (uint16_t)((t->seq_idx + 1u) % len);
         seq_enter(t, top, len);
+        if (gated)
+            continue;
         if (t->p[P_SQNT] && !t->nd_fired)
             seq_play_on(t, period);                 /* QUANTIZE ON: every step on its start, as before 1.2 */
         else
             seq_nd_start(t, period, len);
     }
-    if (t->rat_left)
+    if (!gated && t->rat_left)
         seq_ratchet(t, period);
 }
 
