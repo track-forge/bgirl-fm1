@@ -43,6 +43,20 @@
 #include <stdint.h>
 static uint32_t host_slots[3u * 0x14000u / 4u];          /* USR1..3 (zero: empty), as the flash at 0xA0000 */
 #define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
+/* Inject an audio block immediately before publishing a panel request. */
+static uint32_t *host_snapshot_irq_word;
+static void (*host_snapshot_irq)(void);
+static void host_snapshot_store(uint32_t *word, uint32_t value)
+{
+    if (word == host_snapshot_irq_word && host_snapshot_irq) {
+        void (*irq)(void) = host_snapshot_irq;
+        host_snapshot_irq = NULL;
+        irq();
+    }
+    __atomic_store_n(word, value, __ATOMIC_RELAXED);
+}
+#define BG_SNAPSHOT_LOAD(p) __atomic_load_n(p, __ATOMIC_RELAXED)
+#define BG_SNAPSHOT_STORE(p, v) host_snapshot_store(p, v)
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -8894,6 +8908,14 @@ static int test_song_lanes(void)
     return bad;
 }
 
+static void song_wrap_block(void)
+{
+    track_t *t = &trk[chain.clk];
+    t->seq_idx = (uint32_t)t->p[P_SLEN] - 1u;
+    t->seq_pos = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) - 1u;
+    events_block(32);
+}
+
 static int test_song_live(void)
 {
     int bad = 0, ok;
@@ -8930,6 +8952,20 @@ static int test_song_live(void)
     events_block(32);
     bad += check("SONG LIVE: rapid opposite detents cancel without changing the edit cursor",
                  chain_next(chain_status_read()) == CHAIN_NO_TARGET && ui.song_row == 1);
+    turn(EN_K1, 1); events_block(32);
+    ok = chain.row == 0 && chain_next(chain_status_read()) == 1;
+    host_snapshot_irq_word = &chain_request;
+    host_snapshot_irq = song_wrap_block;
+    turn(EN_K1, -1);                          /* selects NOW on the panel; audio enters row 2 before the store */
+    ok &= !host_snapshot_irq && chain.row == 1 && chain_next(chain_status_read()) == CHAIN_NO_TARGET;
+    host_snapshot_irq_word = NULL;
+    host_snapshot_irq = NULL;
+    events_block(32);
+    ok &= chain.row == 1 && chain_next(chain_status_read()) == 0;
+    song_wrap_block();
+    ok &= chain.row == 0 && chain.remaining == 7 && chain_next(chain_status_read()) == CHAIN_NO_TARGET;
+    bad += check("SONG LIVE: panel selection survives an IRQ wrap immediately before request publication", ok);
+
     turn(EN_K1, 99); events_block(32);
     bad += check("SONG LIVE: clamp to final configured row; wait for T1 wrap",
                  chain_next(chain_status_read()) == 2 && chain.row == 0 && chain.remaining == 7);

@@ -14,8 +14,8 @@ existing [browser song snapshot v1](SONG_SNAPSHOTS.md), not a second player.
    counterclockwise to go back. Further turns move from the queued row, clamped
    to the arranged rows; turn back to **NOW** to cancel. A/– cells and the
    playhead still describe the arrangement, not the queue.
-4. **QUEUED … NEXT LOOP** takes precedence at the next clock-lane wrap, even
-   within a repeated row or on the final row. **AUTO … END OF ROW** waits out
+4. **NEXT LOOP: …** takes precedence at the next clock-lane wrap, even
+   within a repeated row or on the final row. **AUTO … ROW END** waits out
    the repeats, and **STOP END OF ROW** stops at the end without a queue.
    A change restarts the destination lanes together. PLAY after STOP starts
    again at row 1. STOP, replacement or MIDI clock loss cancels any queue.

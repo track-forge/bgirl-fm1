@@ -1142,26 +1142,26 @@ static void song_live_line(int32_t x, int32_t y, int32_t right, uint16_t bg)
 {
     uint32_t row = chain_now(song_view), next = chain_next(song_view);
     uint32_t total = chain_total(song_view), clock = chain_clock_label(song_view);
+    /* Keep the timing cue short enough to leave NOW 16 16/16 4/4 readable. */
     char now[26] = "NOW ", cue[24];
     fmt_int(now + 4, row + 1u);
-    str_cpy(now + str_len(now), "  ", sizeof now - str_len(now));
+    str_cpy(now + str_len(now), " ", sizeof now - str_len(now));
     fmt_int(now + str_len(now), total - chain_left(song_view) + 1u);
     str_cpy(now + str_len(now), "/", sizeof now - str_len(now));
     fmt_int(now + str_len(now), total);
     if (clock < NTRK) {
-        str_cpy(now + str_len(now), "  T", sizeof now - str_len(now));
+        str_cpy(now + str_len(now), " T", sizeof now - str_len(now));
         fmt_int(now + str_len(now), clock + 1u);
     } else {
-        str_cpy(now + str_len(now), "  4/4", sizeof now - str_len(now));
+        str_cpy(now + str_len(now), " 4/4", sizeof now - str_len(now));
     }
     if (next < CHAIN_ROWS) {
-        str_cpy(cue, "QUEUED ", sizeof cue);
-        fmt_int(cue + 7, next + 1u);
-        str_cpy(cue + str_len(cue), " NEXT LOOP", sizeof cue - str_len(cue));
+        str_cpy(cue, "NEXT LOOP: ", sizeof cue);
+        fmt_int(cue + 11, next + 1u);
     } else if (row + 1u < chain_count(song_view)) {
         str_cpy(cue, "AUTO ", sizeof cue);
         fmt_int(cue + 5, row + 2u);
-        str_cpy(cue + str_len(cue), " END OF ROW", sizeof cue - str_len(cue));
+        str_cpy(cue + str_len(cue), " ROW END", sizeof cue - str_len(cue));
     } else {
         str_cpy(cue, "STOP END OF ROW", sizeof cue);
     }

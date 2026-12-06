@@ -1,6 +1,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const assert = require("node:assert/strict");
 const url = process.env.BGIRL_PAGES_URL || "http://127.0.0.1:8772/bgirl-fm1/";
+const expectInstaller = process.env.BGIRL_EXPECT_INSTALLER === "1";
 (async () => {
   const { semantic } = await import('../felucca/web/emu/song-snapshot.mjs');
   const ticker = require('../felucca/web/emu/demos/ticker.bgirl.json');
@@ -97,7 +98,20 @@ const url = process.env.BGIRL_PAGES_URL || "http://127.0.0.1:8772/bgirl-fm1/";
       await p.locator('#manual li[data-ctl="MASTER"]').focus();
       assert.match(await p.locator("#map-caption").innerText(), /MASTER/);
       assert(await p.locator("#manual-mini .on").count());
-      assert.equal(await p.locator("#features,#install").count(), 0);
+      assert.equal(await p.locator("#features").count(), 0);
+      const installer = p.locator("#install");
+      const installerUrl = new URL("webapp/installer/", url).href;
+      assert.equal(await installer.count(), expectInstaller ? 1 : 0);
+      assert.equal(await p.locator('a[href="#install"]').count(), expectInstaller ? 1 : 0);
+      if (expectInstaller) {
+        const link = installer.getByRole("link", { name: "Open the BGIRL installer" });
+        assert.equal(await link.evaluate((a) => a.href), installerUrl);
+        const response = await p.request.get(installerUrl);
+        assert(response.ok(), `Installer destination returned ${response.status()}`);
+        assert.match(await response.text(), /<title>BGIRL FM-1 installer<\/title>/);
+      } else {
+        assert.equal((await p.request.get(installerUrl)).status(), 404);
+      }
       assert((await p.request.get(new URL("play/", url).href)).ok());
       assert.deepEqual(errors, []);
       await p.close();

@@ -89,8 +89,9 @@ static int chain_queue_turn(int32_t detents)
     serial = (serial + 1u) & 255u;
     if (serial == ack)
         serial = (serial + 1u) & 255u;
-    next = (uint32_t)target == current ? CHAIN_NO_TARGET : (uint32_t)target;
-    BG_SNAPSHOT_STORE(&chain_request, epoch | (serial << CHAIN_SERIAL_SHIFT) | next);
+    /* Resolve cancellation against the audio-owned row: a wrap may interrupt
+     * this turn after the panel reads NOW but before it publishes the request. */
+    BG_SNAPSHOT_STORE(&chain_request, epoch | (serial << CHAIN_SERIAL_SHIFT) | (uint32_t)target);
     return 1;
 }
 

@@ -41,6 +41,7 @@ jobs:
             done
             cp tools/pages-installer-v0.0.2.sha256 "$bundle/SHA256SUMS"
             set -- "$@" "$bundle" v0.0.2
+            echo "BGIRL_EXPECT_INSTALLER=1" >> "$GITHUB_ENV"
           fi
           tools/stage-hortator-preview.sh "$@"
       - name: Install browser acceptance tools
