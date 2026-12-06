@@ -45,6 +45,47 @@ static struct {
 static uint32_t chain_request, chain_epoch, chain_status;
 static uint8_t chain_target, chain_ack;
 
+/* DROP has its own panel mailbox. A generation covers one eligible phase,
+ * not just one run: a detent interrupted by entry or return cannot rearm it. */
+enum { DROP_STOPPED, DROP_IDLE, DROP_ARMED, DROP_ACTIVE, DROP_UNAVAILABLE, DROP_ACTIVE_END };
+#define DROP_FIRST_LANE 2u
+#define DROP_PHASE_MASK 7u
+#define DROP_TAG_STEP 256u
+static uint32_t drop_request, drop_status, drop_seen, drop_tag, chain_view;
+static uint8_t drop_phase;
+static int drop_active(void) { return drop_phase == DROP_ACTIVE || drop_phase == DROP_ACTIVE_END; }
+static int chain_can_continue(void)
+{
+    return chain_target != CHAIN_NO_TARGET || chain.remaining > 1u ||
+           chain.row + 1u < chain.config.count;
+}
+
+static int chain_drop_turn(int32_t detents)
+{
+    uint32_t status = BG_SNAPSHOT_LOAD(&drop_status);
+    uint32_t phase = status & DROP_PHASE_MASK;
+    if (phase == DROP_STOPPED)
+        return 0;
+    if (phase != DROP_ACTIVE && phase != DROP_ACTIVE_END) {
+        uint32_t serial = BG_SNAPSHOT_LOAD(&drop_request);
+        serial = (serial + 2u) & (DROP_TAG_STEP - 2u);
+        BG_SNAPSHOT_STORE(&drop_request, (status & ~(DROP_TAG_STEP - 1u)) | serial | (detents > 0));
+    }
+    return 1;
+}
+
+static void drop_reset(uint8_t phase)
+{
+    drop_phase = phase;
+    drop_tag += DROP_TAG_STEP;
+}
+
+static void drop_publish(void)
+{
+    BG_SNAPSHOT_STORE(&drop_status, drop_tag | drop_phase);
+}
+
+
 static uint32_t chain_now(uint32_t status) { return status & 15u; }
 static uint32_t chain_count(uint32_t status) { return ((status >> 4) & 15u) + 1u; }
 static uint32_t chain_left(uint32_t status) { return ((status >> 8) & 15u) + 1u; }
@@ -61,6 +102,7 @@ static void chain_publish(void)
         ((chain.remaining - 1u) << 8) | ((total - 1u) << 12) |
         (clock << 16) | ((uint32_t)chain_target << 19) | ((uint32_t)chain_ack << 24);
     BG_SNAPSHOT_STORE(&chain_status, status);
+    BG_SNAPSHOT_STORE(&chain_view, (status & CHAIN_STATUS_MASK) | ((uint32_t)drop_phase << 24));
 }
 
 /* A rapid detent composes with the previous unacknowledged request, not the
@@ -172,7 +214,7 @@ static const step_t *seq_steps(const track_t *t)
 }
 static void motion_restore(track_t *t);
 /* a section starts (chain_start, chain_tick: once a section, not per block; not inlined: off the audio ISR's loop) */
-static __attribute__((noinline)) void chain_apply(int manual)
+static __attribute__((noinline)) void chain_apply(int manual, int drop_boundary)
 {
     uint32_t i;
     const chain_row_t *r = &chain.config.row[chain.row];
@@ -181,7 +223,7 @@ static __attribute__((noinline)) void chain_apply(int manual)
         track_t *t = &trk[i];
         uint32_t s = r->slot[i];
         chain.lane[i] = (uint8_t)(s < 4u ? s : CHAIN_SILENT);
-        if (manual) seq_song_jump_release(t);
+        if (manual || (drop_boundary && i >= DROP_FIRST_LANE)) seq_song_jump_release(t);
         else seq_release(t);
         motion_restore(t);
         if (s < 4u) {
@@ -220,7 +262,10 @@ static void chain_start(void)
     chain_target = CHAIN_NO_TARGET;
     chain_ack = 0;
     BG_SNAPSHOT_STORE(&chain_epoch, BG_SNAPSHOT_LOAD(&chain_epoch) + CHAIN_EPOCH_STEP);
-    chain_apply(0);
+    int was_active = drop_active();
+    drop_reset(chain_can_continue() ? DROP_IDLE : DROP_UNAVAILABLE);
+    chain_apply(0, was_active);
+    drop_publish();
     chain_publish();
 }
 static void chain_stop(void)
@@ -235,13 +280,17 @@ static void chain_stop(void)
     }
     song.rec = chain.rec;
     chain.running = 0;
+    drop_reset(DROP_STOPPED);
+    drop_publish();
     BG_SNAPSHOT_STORE(&chain_status, 0u);
+    BG_SNAPSHOT_STORE(&chain_view, 0u);
 }
 static void chain_tick(uint32_t n)
 {
     const track_t *t;
     uint32_t length, req, serial;
-    int changed, manual;
+    int changed, manual, exiting, entering;
+    uint8_t phase;
     if (!chain.running)
         return;
     req = BG_SNAPSHOT_LOAD(&chain_request);
@@ -252,6 +301,22 @@ static void chain_tick(uint32_t n)
         chain_ack = (uint8_t)serial;
         chain_target = next < chain.config.count && next != chain.row ? (uint8_t)next : CHAIN_NO_TARGET;
     }
+    phase = drop_phase;
+    if (drop_active()) {
+        drop_phase = chain_can_continue() ? DROP_ACTIVE : DROP_ACTIVE_END;
+    } else {
+        uint32_t command = BG_SNAPSHOT_LOAD(&drop_request);
+        if (command != drop_seen && (command & ~(DROP_TAG_STEP - 1u)) == drop_tag)
+            drop_phase = command & 1u ? DROP_ARMED : DROP_IDLE;
+        drop_seen = command;
+        if (!chain_can_continue())
+            drop_phase = DROP_UNAVAILABLE;
+        else if (drop_phase == DROP_UNAVAILABLE)
+            drop_phase = DROP_IDLE;
+        if ((phase == DROP_UNAVAILABLE) != (drop_phase == DROP_UNAVAILABLE))
+            drop_tag += DROP_TAG_STEP;
+    }
+    changed |= phase != drop_phase;
     t = &trk[chain.clk];
     if (t->seq_pos >= 0x7FFFFFFFu || t->seq_idx + 1u != (uint32_t)t->p[P_SLEN])
         goto publish;
@@ -260,20 +325,41 @@ static void chain_tick(uint32_t n)
         goto publish;
     changed = 1;
     manual = chain_target != CHAIN_NO_TARGET;
-    if (!manual && chain.remaining > 1u) {
-        chain.remaining--;
-        goto publish;
-    }
-    if (!manual && chain.row + 1u >= chain.config.count) {
+    if (!chain_can_continue()) {
         seq_stop();
         return;
     }
-    chain.carry = t->seq_pos + n - length;
-    chain.row = manual ? chain_target : chain.row + 1u;
-    chain_target = CHAIN_NO_TARGET;
-    chain.remaining = chain.config.row[chain.row].repeat;
-    chain_apply(manual);
+    exiting = drop_active();
+    entering = drop_phase == DROP_ARMED;
+    /* Drop the gate before installing any incoming row. The row path owns
+     * release/restore if it runs; otherwise only entry needs that cleanup. */
+    if (exiting)
+        drop_reset(DROP_STOPPED);
+    if (!manual && chain.remaining > 1u) {
+        chain.remaining--;
+        if (entering) {
+            for (uint32_t i = DROP_FIRST_LANE; i < NTRK; i++) {
+                seq_song_jump_release(&trk[i]);
+                motion_restore(&trk[i]);
+            }
+        }
+    } else {
+        chain.carry = t->seq_pos + n - length;
+        chain.row = manual ? chain_target : chain.row + 1u;
+        chain_target = CHAIN_NO_TARGET;
+        chain.remaining = chain.config.row[chain.row].repeat;
+        chain_apply(manual, entering || exiting);
+    }
+    if (entering)
+        drop_reset(chain_can_continue() ? DROP_ACTIVE : DROP_ACTIVE_END);
+    else if (exiting || !chain_can_continue()) {
+        uint8_t next = chain_can_continue() ? DROP_IDLE : DROP_UNAVAILABLE;
+        if (drop_phase != next)
+            drop_reset(next);
+    }
 publish:
-    if (changed)
+    if (changed) {
+        drop_publish();
         chain_publish();
+    }
 }
