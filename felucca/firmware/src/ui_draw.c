@@ -1059,6 +1059,7 @@ static void draw_columns(void)
     }
     if (cur_page()->graph == GR_SONG) {             /* SECTION, TRACK, its PAT (A..D, -), REPS (the section's) */
         uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u, k = ui.song_trk % NTRK, sl;
+        if (song_view) row = chain_now(song_view);
         int used = row < chain_config.count;
         fmt_int(val, (int32_t)row + 1);
         if (song_view) {
