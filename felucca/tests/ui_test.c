@@ -43,6 +43,20 @@
 #include <stdint.h>
 static uint32_t host_slots[3u * 0x14000u / 4u];          /* USR1..3 (zero: empty), as the flash at 0xA0000 */
 #define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
+/* Inject an audio block immediately before publishing a panel request. */
+static uint32_t *host_snapshot_irq_word;
+static void (*host_snapshot_irq)(void);
+static void host_snapshot_store(uint32_t *word, uint32_t value)
+{
+    if (word == host_snapshot_irq_word && host_snapshot_irq) {
+        void (*irq)(void) = host_snapshot_irq;
+        host_snapshot_irq = NULL;
+        irq();
+    }
+    __atomic_store_n(word, value, __ATOMIC_RELAXED);
+}
+#define BG_SNAPSHOT_LOAD(p) __atomic_load_n(p, __ATOMIC_RELAXED)
+#define BG_SNAPSHOT_STORE(p, v) host_snapshot_store(p, v)
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -2634,8 +2648,12 @@ static int test_song_timeline(void)
     bad += check("SONG timeline: playing row 10 far from the cursor (row 1): the playing block in view",
                  chain.running && chain.row == 9u && ui.song_row == 0u && sg_seen(&L, 9) && !sg_seen(&L, 0) &&
                  song_playx(&L) >= L.x[9] && song_playx(&L) < L.x[10]);
-    turn(EN_K1, 1); frames(800);
-    bad += check("SONG timeline: the cursor moved while playing: its block in view", ui.song_row == 1u && sg_seen(&L, 1));
+    turn(EN_K1, 1); events_block(32); frames(800);
+    bad += check("SONG timeline: K1 queues without moving the playback view to the edit cursor",
+                 ui.song_row == 0u && chain_next(song_view) == 10u && sg_seen(&L, 9));
+    turn(EN_PRESET, 1); frames(800);
+    bad += check("SONG timeline: PRESETS retains edit cursor navigation during playback",
+                 ui.song_row == 1u && sg_seen(&L, 1));
     seq_stop(); chain_stop(); frames(100);
     /* CUT styles: missing slot outlined DIM; selection framed, saved fill RAISE; + ADD dashed. */
     chain_config.count = 3;
@@ -8890,6 +8908,110 @@ static int test_song_lanes(void)
     return bad;
 }
 
+static void song_wrap_block(void)
+{
+    track_t *t = &trk[chain.clk];
+    t->seq_idx = (uint32_t)t->p[P_SLEN] - 1u;
+    t->seq_pos = step_samples(t, div_samples((uint32_t)t->p[P_SDIV]), t->seq_idx) - 1u;
+    events_block(32);
+}
+
+static int test_song_live(void)
+{
+    int bad = 0, ok;
+    uint32_t status;
+    chain_config_t saved;
+    seq_stop();
+    ui_power_on();
+    song.g[G_CLOCK] = 0;
+    for (uint32_t k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        track_defaults_steps(t);
+        t->p[P_SLEN] = k == 1 ? 32 : 16;
+        t->p[P_SDIV] = 2;
+        t->p[P_SQNT] = 1;
+        t->step[0] = (step_t){{60}, 1, ST_NOTE, 0, 100, 0, 0, 0};
+    }
+    project_save(0);
+    chain_defaults(&chain_config);
+    chain_config.count = 3;
+    chain_config.row[0] = (chain_row_t){{0, 0, CHAIN_SILENT, CHAIN_SILENT, CHAIN_SILENT, CHAIN_SILENT}, 7};
+    chain_config.row[1] = chain_row_of(0, 4);
+    chain_config.row[2] = chain_row_of(CHAIN_SILENT, 1);
+    saved = chain_config;
+    go_page(GR_SONG);
+    ui.song_row = 1;
+    press(B_PLAY);
+    events_block(32);
+    status = chain_status_read();
+    bad += check("SONG LIVE: row 1, seven loops, T1 clock, no override",
+                 status && chain_now(status) == 0 && chain_count(status) == 3 &&
+                 chain_left(status) == 7 && chain_clock_label(status) == 0 &&
+                 chain_next(status) == CHAIN_NO_TARGET && trk[1].p[P_SLEN] == 32);
+    turn(EN_K1, 1); turn(EN_K1, 1); turn(EN_K1, -2);
+    events_block(32);
+    bad += check("SONG LIVE: rapid opposite detents cancel without changing the edit cursor",
+                 chain_next(chain_status_read()) == CHAIN_NO_TARGET && ui.song_row == 1);
+    turn(EN_K1, 1); events_block(32);
+    ok = chain.row == 0 && chain_next(chain_status_read()) == 1;
+    host_snapshot_irq_word = &chain_request;
+    host_snapshot_irq = song_wrap_block;
+    turn(EN_K1, -1);                          /* selects NOW on the panel; audio enters row 2 before the store */
+    ok &= !host_snapshot_irq && chain.row == 1 && chain_next(chain_status_read()) == CHAIN_NO_TARGET;
+    host_snapshot_irq_word = NULL;
+    host_snapshot_irq = NULL;
+    events_block(32);
+    ok &= chain.row == 1 && chain_next(chain_status_read()) == 0;
+    song_wrap_block();
+    ok &= chain.row == 0 && chain.remaining == 7 && chain_next(chain_status_read()) == CHAIN_NO_TARGET;
+    bad += check("SONG LIVE: panel selection survives an IRQ wrap immediately before request publication", ok);
+
+    turn(EN_K1, 99); events_block(32);
+    bad += check("SONG LIVE: clamp to final configured row; wait for T1 wrap",
+                 chain_next(chain_status_read()) == 2 && chain.row == 0 && chain.remaining == 7);
+    {
+        track_t *t = &trk[0];
+        uint32_t period = div_samples(2), length = step_samples(t, period, 15);
+        t->seq_idx = 15; t->seq_pos = length - 33;
+        events_block(32);
+        ok = chain.row == 0 && t->seq_pos == length - 1;
+        t->seq_n = t->seq_hold = t->rat_left = t->nd_fired = 1;
+        t->seq_notes[0] = 60;
+        t->nd_early = t->nd_late = 1;
+        events_block(32);
+        status = chain_status_read();
+        ok &= chain.row == 2 && chain_clock_label(status) == NTRK &&
+              chain_next(status) == CHAIN_NO_TARGET && t->seq_idx == 0 && t->seq_pos == 31;
+        ok &= !t->seq_n && !t->seq_hold && !t->rat_left && !t->nd_early && !t->nd_late && !t->nd_fired;
+        bad += check("SONG LIVE: exact wrap carry into silent final row clears old note and timers", ok);
+    }
+    turn(EN_K1, -1);
+    events_block(32);
+    ok = chain_next(chain_status_read()) == 1;
+    lanes_until(2, 8000);
+    ok &= chain.running && chain.row == 1 && chain.remaining == 4 &&
+          trk[0].seq_idx == 0 && trk[5].seq_notes[0] == 60;
+    bad += check("SONG LIVE: jump back from final instead of stopping; destination restarts all tracks", ok);
+
+    turn(EN_K1, 1);
+    press(B_PLAY);
+    events_block(32);
+    ok = !chain_status_read() && !chain_busy();
+    press(B_PLAY);
+    events_block(32);
+    ok &= chain.row == 0 && chain_next(chain_status_read()) == CHAIN_NO_TARGET;
+    bad += check("SONG LIVE: pending request cannot cross a stop and new play", ok);
+    turn(EN_K1, 2); events_block(32);
+    lanes_until(0, 8000);
+    ok = chain.row == 2;
+    turn(EN_K1, 1); events_block(32);
+    lanes_until(2, 8000);
+    ok &= !chain_busy() && !chain_status_read() && !memcmp(&saved, &chain_config, sizeof saved);
+    bad += check("SONG LIVE: outward clamp at final row does not suppress natural stop; arrangement unchanged", ok);
+    chain_defaults(&chain_config);
+    return bad;
+}
+
 /* SONG's lanes drawn (ui_graph.c graph_song): a run of one slot merges into one block (no gap at the boundary), "-" is a
  * gap, the cell selected is THEME (only its section), the playhead crosses all four lanes */
 static int test_song_lanes_drawn(void)
@@ -9858,6 +9980,7 @@ int main(void)
     bad += test_chain();
     bad += test_song_timeline();
     bad += test_song_lanes();
+    bad += test_song_live();
     bad += test_song_lanes_drawn();
     bad += test_song_pictures();
     bad += test_head_slot();

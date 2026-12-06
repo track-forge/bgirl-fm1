@@ -134,7 +134,9 @@ static void graph_cut_song(void)
         }
     }
     if(sp>=SG_X0 && sp<hi-1){cv_rect(sp,CS_Y,2,111-CS_Y,T_PLAY);cv_rect(sp-1,23,4,2,T_PLAY);}
-    if(cur<L.n){
+    if(song_view){
+        song_live_line(12, 108, 228, T_BG);
+    }else if(cur<L.n){
         uint32_t s=chain_config.row[cur].slot[lane];const char *name=s>=4?"SILENT":!graph_song_used(s)?"NOT SAVED":graph_project_name(s);
         cv_free_text(12,110,&AF_C,name,s>=4||!graph_song_used(s)?T_DIM:T_SUPPORT,T_BG,216);
     }else{

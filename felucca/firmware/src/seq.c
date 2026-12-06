@@ -897,7 +897,10 @@ static void seq_start(void)
     uint32_t i;
     crew_phase=0;
     midi_grid_reset();
-    motion_begin();
+    /* A MIDI START within SONG must keep the original working motion
+     * baseline, not take a new one from the playing source. */
+    if (!chain.running)
+        motion_begin();
     chain_start();
     for (i = 0; i < NTRK; i++) {                   /* every track from its step 0, together */
         track_t *t = &trk[i];
@@ -927,6 +930,22 @@ static void seq_release(track_t *t)
     t->seq_n = 0;
     t->seq_hold = 0;
     t->slide_glide = 0;                             /* live MONO / LEG keys must not glide after it */
+}
+
+/* trk_note_off releases by pitch, not by owner. Drop the arranged
+ * ownership without cutting a live or arp note of the same pitch. */
+static void seq_song_jump_release(track_t *t)
+{
+    for (uint32_t i = 0; i < t->seq_n; i++) {
+        uint32_t note = t->seq_notes[i];
+        if (note != t->arp_note && note != t->arp_ch[0] && note != t->arp_ch[1] && note != t->arp_ch[2] &&
+            !midi_local_held(t, note) && !midi_note_held(t, note))
+            trk_note_off(t, note);
+    }
+    t->seq_n = t->seq_hold = t->slide_glide = 0;
+    t->rat_left = 0;
+    t->nd_late = t->nd_early = ND_NONE;
+    t->nd_fired = 0;
 }
 
 static void seq_stop(void)

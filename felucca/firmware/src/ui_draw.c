@@ -1059,9 +1059,15 @@ static void draw_columns(void)
     }
     if (cur_page()->graph == GR_SONG) {             /* SECTION, TRACK, its PAT (A..D, -), REPS (the section's) */
         uint32_t row = ui.song_row < CHAIN_ROWS ? ui.song_row : CHAIN_ROWS - 1u, k = ui.song_trk % NTRK, sl;
+        if (song_view) row = chain_now(song_view);
         int used = row < chain_config.count;
         fmt_int(val, (int32_t)row + 1);
-        draw_column(0, "SEC", val, "", VAL(0u), -1, ICON_X_SONG);
+        if (song_view) {
+            uint32_t next = chain_next(song_view);
+            if (next < CHAIN_ROWS) fmt_int(val, next + 1u);
+            else str_cpy(val, "--", sizeof val);
+        }
+        draw_column(0, song_view ? "QUEUE" : "SEC", val, "", VAL(0u), -1, ICON_X_SONG);
         val[0] = 'T';
         val[1] = (char)('1' + k);
         val[2] = 0;
@@ -1751,6 +1757,7 @@ static void ui_draw_page(uint32_t counting)
     felucca_dbg.stage = 3;
     draw_head();
     felucca_dbg.stage = 4;
+    song_view = !ui.home && cur_page()->graph == GR_SONG ? chain_status_read() & CHAIN_STATUS_MASK : 0u;
     draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();
