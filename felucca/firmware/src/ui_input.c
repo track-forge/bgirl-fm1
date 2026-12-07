@@ -1532,6 +1532,8 @@ static void ui_notices(void)
 static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
+    int scenic_before = subway_home() && !seq_counting();
+    int menu_before = ui.menu;
     uint32_t home, rec, save;
     uint32_t oct;
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
@@ -1643,6 +1645,8 @@ static void ui_input(void)
             song.seq_mode = 0;
         }
     }
+    if (menu_before && !ui.menu && subway_home())
+        enc_drop();                                    /* do not apply the menu's last detents to the scene */
     if (rec == BT_TAP && !ui.menu && !ui.confirm && !name_on())   /* REC pressed in another layer (REC alone: */
         rec_tap();                                      /* its layer's tap); nothing in the menu, a dialog or NAME */
     if ((ui.menu || ui.confirm || name_on()) && ((pressed >> panel.btn[B_PLAY]) & 1u) &&
@@ -1842,6 +1846,9 @@ static void ui_input(void)
             lock_ms = fm1_ms | 1u;
         }
     }
+    int scenic_after = subway_home() && !seq_counting();
+    if (!scenic_after || !scenic_before)
+        subway_hide();
     for (k = 0; k < 4u && !kq; k++) {
         const page_t *pg = cur_page();
         int16_t *hv;
@@ -1850,6 +1857,11 @@ static void ui_input(void)
             continue;
         if (mom_down())                                 /* (LFO + a knob, MOMENTARY or not: LFO's release opens no page) */
             ui.pg_down &= (uint16_t)~(1u << panel.btn[B_LFO]);
+        if (scenic_before || (ui.home && ui_home_view == HV_SUBWAY && !ui.layer)) {
+            if (scenic_before && scenic_after && k == 0 && !fm1_in.buttons)
+                subway_turn(s);
+            continue;
+        }
         if ((held = lock_held()) != 0u) {               /* a step held on STEP: KNOB k locks (parameter locks) */
             lock_turn(k, s, held);
             ui.hot_col = (uint8_t)k;

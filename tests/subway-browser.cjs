@@ -20,12 +20,17 @@ const distribution = samples => {
     const page = await browser.newPage({viewport:{width:1300,height:1000}});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     await page.addInitScript(seed => {
       const AW = AudioWorkletNode;
       window.AudioWorkletNode = class extends AW {
         constructor(...args) {
           super(...args);
           window.testNode = this;
+          window.audioLoad = [];
+          this.port.addEventListener('message', e => {
+            if (e.data.load !== undefined) audioLoad.push(e.data.load);
+          });
           const send = this.port.postMessage.bind(this.port);
           this.port.postMessage = (m,...rest) => {
             if (m.type === 'load') m.visualSeed = seed;
@@ -98,14 +103,46 @@ const distribution = samples => {
     await display(7,2);
     assert.equal((await info())[0],5);
     await tap('ENV'); await tap('HOME');
+    let viewport;
     for (const large of [0,1]) {
       if (large) await display(2,1);
       assert.equal((await info())[10],large);
       for (const width of [1300,390]) {
         await page.setViewportSize({width,height:width===390?844:1000});
         const name = `${large?'large':'normal'}-${width}`;
+        const current = await info();
+        viewport ??= current[29] === 220;
+        assert.deepEqual(current.slice(28,30), viewport ? [0,220] : [28,large ? 102 : 122]);
+        if (viewport && (large || width === 390)) {
+          // Each journey starts at street level on a fresh boot, not on transport restart.
+          await page.reload(); await boot();
+          assert.equal((await info())[10],large);
+          await tap('ENV'); await tap('HOME');
+        }
         await turn('ALGORITHM',1);
-        await turn('KNOB 1',1);
+        if (viewport) {
+          const frozen = await graph(0,220);
+          await capture(name+'-before-speed');
+          await turn('KNOB 2',1); await turn('KNOB 3',-1); await turn('KNOB 4',1);
+          assert.equal(await graph(0,220),frozen);
+          await turn('KNOB 1',1);
+          assert.notEqual(await graph(0,220),frozen);
+          await capture(name+'-speed-stopped');
+          await page.waitForFunction(frozen => {
+            const data = document.querySelector('#screen').getContext('2d').getImageData(0,0,240,220).data;
+            let hash = 2166136261;
+            for (let i=0;i<data.length;i+=4)
+              hash = Math.imul(hash ^ (data[i]<<16 | data[i+1]<<8 | data[i+2]),16777619);
+            return hash === frozen;
+          },frozen,{timeout:1600});
+          await capture(name+'-after-speed');
+          await turn('KNOB 1',-1);
+          await tap('ENV'); await tap('HOME');
+          assert.equal(await graph(0,220),frozen);
+          await capture(name+'-returned');
+        } else {
+          await turn('KNOB 1',1);
+        }
         await tap('PLAY / STOP');
         const started = await info();
         assert.equal(started[6],1);
@@ -113,7 +150,7 @@ const distribution = samples => {
         const milestones = [[0,'street'],[2.5,'descending'],[3.5,'descent-landing'],
           [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
           [12.5,'ascending'],[13.5,'ascent-landing'],[14.3,'street-return']];
-        await page.evaluate(() => { window.paintTimes = []; });
+        await page.evaluate(() => { window.paintTimes = []; window.audioLoad = []; });
         const deadline = Date.now()+(39000);
         const moving = new Set(), captures = new Set();
         const series = [];
@@ -142,7 +179,8 @@ const distribution = samples => {
         const times = await page.evaluate(() => window.paintTimes);
         const intervals = times.slice(1).map((t,i)=>t-times[i]);
         console.log(name,JSON.stringify({lcdFrames:times.length,interval:distribution(intervals),
-          subwayDraws:end[27]-started[27],uniqueGraphs:moving.size}));
+          audioLoad:distribution(await page.evaluate(() => window.audioLoad)),
+          subwayDraws:end[27]-started[27],uniqueGraphs:moving.size,scene:[y,h]}));
         fs.writeFileSync(`${out}/${name}-frames.json`,JSON.stringify({seed,width:240,height:h,series}));
         {
           assert.equal(captures.size,milestones.length,JSON.stringify([...captures]));
@@ -159,6 +197,14 @@ const distribution = samples => {
           assert.equal(await graph(y,h),frozen);
           await capture(name+'-stopped');
           await page.screenshot({path:`${out}/${name}-panel.png`,fullPage:true});
+        }
+        if (viewport) {
+          await tap('PLAY / STOP');
+          await turn('KNOB 1',-1);
+          await capture(name+'-speed-playing');
+          await page.waitForTimeout(1100);
+          await capture(name+'-expired-playing');
+          await tap('PLAY / STOP');
         }
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       }
@@ -191,11 +237,14 @@ const distribution = samples => {
       await page.waitForTimeout(580);
       const lost = await info();
       assert.equal(lost[6],0);
+      // A transient clock-loss notice can expire while the camera remains stalled.
+      if (viewport) await page.waitForTimeout(1800);
+      const stationary = await info();
       const held = await graph(lost[28],lost[29]);
       await capture('clock-loss');
       await page.waitForTimeout(250);
       assert.equal(await graph(lost[28],lost[29]),held);
-      assert.equal((await info())[27],lost[27]);
+      assert.equal((await info())[27],stationary[27]);
       await midi(0xfb); await page.waitForTimeout(160);
       const cont = await info();
       assert.equal(cont[6],1);
