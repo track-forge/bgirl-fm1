@@ -313,7 +313,11 @@ static void web_ms(void)
         uint32_t k;
         const int32_t *o = &abuf[web_half * HALF_WORDS];
         web_samples_due -= 1000u * HALF_FRAMES;
+#ifdef BGIRL_HOST_AUDIO_PROBE
+        BGIRL_HOST_AUDIO_PROBE(fm1_alnk0_irq);
+#else
         fm1_alnk0_irq();
+#endif
         for (k = 0; k < HALF_FRAMES; k++) {
             uint32_t i = (ring_w++ % RING) * 2u;
             ring[i] = (float)o[2u * k] / 8388608.0f;
@@ -357,6 +361,18 @@ EXPORT void web_render(uint32_t n)
         out_r[k] = ring[i + 1];
     }
 }
+
+#ifdef BGIRL_CYBERART_SPIKE
+/* Read together after web_render returns; emulator UI/audio share this thread. */
+EXPORT uint32_t web_spike_phase(void) { return (block_party_phase >> 16) & 0x3fffffu; }
+EXPORT uint32_t web_spike_status(void)
+{
+    uint32_t word = BG_SNAPSHOT_LOAD(&block_party_state);
+    uint32_t bpm = song.g[G_CLOCK] ? 0u : song.g[G_BPM];
+    return bpm | ((word & BP_RUNNING) ? 1u << 8 : 0u) |
+           ((uint32_t)drop_active() << 9) | ((chain.running ? chain.row + 1u : 0u) << 10);
+}
+#endif
 
 /* the flash: erased, then the page's saved sectors (web_nor), then boot */
 EXPORT uint8_t *web_nor(void) { return nor; }

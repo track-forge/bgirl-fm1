@@ -54,9 +54,11 @@ export function midiKnob(last, cc, value, mode = "abs") {
 if (typeof registerProcessor === "function") {
   const clock = globalThis.performance ? () => globalThis.performance.now() : () => Date.now();
   class Felucca extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
       super();
       this.ex = null;
+      this.spikeEpoch = options?.processorOptions?.spikeEpoch;
+      this.spikeSequence = 0;
       this.sentDraws = -1;
       this.sentWrites = -1;
       this.sentLeds = "";
@@ -233,7 +235,15 @@ if (typeof registerProcessor === "function") {
         this.sentWrites = writes;
         msg.sectors = storeSectors(new Uint8Array(mem, ex.web_nor(), ex.web_nor_size()));
       }
-      if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined) this.port.postMessage(msg, transfer);
+      if (Number.isSafeInteger(this.spikeEpoch) && ex.web_spike_status) {
+        const status = ex.web_spike_status(), section = (status >>> 10) - 1;
+        msg.spike = {
+          version: 1, epoch: this.spikeEpoch, sequence: ++this.spikeSequence,
+          playing: !!(status & 256), phase: ex.web_spike_phase(), bpm: (status & 255) || null,
+          section: section < 0 ? null : section, drop: !!(status & 512),
+        };
+      }
+      if (msg.leds || msg.fb || msg.sectors || msg.load !== undefined || msg.spike) this.port.postMessage(msg, transfer);
     }
 
     // A click's down and up can arrive within one render quantum, but the FM-1's contacts never close for less than
