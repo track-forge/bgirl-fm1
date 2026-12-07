@@ -25,6 +25,55 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
     return graph_hash();
 }
 
+static void advance_song_to(uint32_t phase)
+{
+    for (unsigned block = 0; block < 20000 && (block_party_phase >> 16) < phase; block++)
+        events_block(32);
+    assert(song.playing && chain.running && (block_party_phase >> 16) >= phase);
+    subway_publish();
+}
+
+static void check_section_accent(void)
+{
+    chain.config.count = 2;
+    chain.config.row[0] = (chain_row_t){
+        {0, CHAIN_SILENT, CHAIN_SILENT, CHAIN_SILENT, CHAIN_SILENT, CHAIN_SILENT}, 3
+    };
+    chain.config.row[1] = chain.config.row[0];
+    chain.source[0].timing[0][0] = 12;
+    chain.source[0].timing[0][P_SDIV - P_SLEN] = CHAIN_SIL_DIV;
+    chain.source[0].timing[0][P_SSWING - P_SLEN] = 0;
+    chain.source[0].qnt[0] = 1;
+    song.g[G_CLOCK] = 0;
+    song.g[G_SWING] = 0;
+    chain.armed = 1;
+    seq_start();
+    subway_publish();
+    assert(BG_SNAPSHOT_LOAD(&subway_state) & SUB_SECTION);
+
+    /* Two repeats and a global bar boundary must not retrigger the cue. */
+    advance_song_to(65536);
+    assert(chain.row == 0 && chain.remaining == 2);
+    assert(!(BG_SNAPSHOT_LOAD(&subway_state) & SUB_SECTION));
+    advance_song_to(65536 + 35000);
+    assert(chain.row == 0 && chain.remaining == 1);
+    assert(!(BG_SNAPSHOT_LOAD(&subway_state) & SUB_SECTION));
+
+    /* No draws until after row entry, which is a quarter into bar 2. */
+    advance_song_to(2*65536 + 18500);
+    assert(chain.row == 1 && chain.remaining == 3);
+    uint32_t word = BG_SNAPSHOT_LOAD(&subway_state);
+    assert((word & (SUB_SECTION | SUB_DROP)) == SUB_SECTION);
+    draw(S_ENV);
+    uint32_t accented = graph_hash();
+    BG_SNAPSHOT_STORE(&subway_state, word & ~SUB_SECTION);
+    draw(S_ENV);
+    assert(graph_hash() != accented); /* Same camera, different lighting. */
+    advance_song_to(2*65536 + 25000);
+    assert(chain.row == 1 && !(BG_SNAPSHOT_LOAD(&subway_state) & SUB_SECTION));
+    seq_stop();
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -71,6 +120,7 @@ int main(int argc, char **argv)
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
+        check_section_accent();
     }
     printf("Native RGB565 PASS candidates=%u/%u emitted=%u cached=%zu state=%zu\n",
            max_attempts,SW_CAP,max_emitted,sizeof sw_geometry,sizeof subway_graph);

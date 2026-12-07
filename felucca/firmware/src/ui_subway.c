@@ -220,7 +220,7 @@ static void draw_subway(void)
     else sw_street(travel,64);
 
     int beat = (phase & 16383u) < 2700u;
-    int section = (phase & 65535u) < 6500u && (word & SUB_SECTION);
+    int section = word & SUB_SECTION;
     uint16_t ink[SW_INKS] = {T_MID,T_TEXT,T_THEME,T_ACCENT,T_PLAY};
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
         ink[SW_MORTAR] = 0x64acu;

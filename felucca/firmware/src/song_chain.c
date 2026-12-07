@@ -218,6 +218,7 @@ static __attribute__((noinline)) void chain_apply(int manual, int drop_boundary)
 {
     uint32_t i;
     const chain_row_t *r = &chain.config.row[chain.row];
+    subway_section_start = block_party_phase;
     chain.clk = (uint8_t)chain_clock(r);
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];

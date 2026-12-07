@@ -1409,7 +1409,9 @@ static void subway_publish(void)
     if (song.playing) {
         word |= SUB_RUNNING;
         if (drop_active()) word |= SUB_DROP;
-        if (chain.running) word |= SUB_SECTION | ((uint32_t)(chain.row & 15u) << SUB_ROW_SHIFT);
+        /* Keep the cue live for about a tenth of a bar, even if UI draws skip entry. */
+        if (chain.running && block_party_phase - subway_section_start < (UINT64_C(6500) << 16))
+            word |= SUB_SECTION;
     }
     BG_SNAPSHOT_STORE(&subway_state, word);
 }
