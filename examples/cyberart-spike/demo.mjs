@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { validateRecipe } from './recipe.mjs';
-import { paint, validSnapshot } from './scene.mjs';
+import { validateRecipe } from '../../lib/cyberart-fm1-adapter/recipe.mjs';
+import { paint } from '../../lib/cyberart-fm1-adapter/canvas.mjs';
+import { validSnapshot } from './snapshot.mjs';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? 102) >>> 0;
