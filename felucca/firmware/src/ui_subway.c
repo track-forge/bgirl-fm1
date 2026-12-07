@@ -7,7 +7,9 @@
 enum { SW_STREET = 0, SW_PLATFORM = -1, SW_CAP = 192 };
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
        SW_SKY, SW_SHADOW, SW_INKS, SW_FILL = 128 };
-enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32 };
+enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32,
+       SW_STAIR_STROKES = 26, SW_LAMP_STROKES = 9,
+       SW_CURB_STROKES = 8, SW_TAG_STROKES = 7 };
 typedef struct {
     int8_t level, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
@@ -84,14 +86,6 @@ static void sw_fill(int x, int y, int xx, int yy, uint8_t ink)
             yy >= h ? h-1 : yy,ink | SW_FILL);
 }
 
-static void sw_box(int x, int y, int xx, int yy, uint8_t ink)
-{
-    sw_line(x,y,xx,y,ink);
-    sw_line(x,yy,xx,yy,ink);
-    sw_line(x,y,x,yy,ink);
-    sw_line(xx,y,xx,yy,ink);
-}
-
 typedef struct { int cell, x; } sw_strip;
 
 static sw_strip sw_first(int travel, int stride)
@@ -112,7 +106,7 @@ static void sw_poster(int x, int y, uint32_t detail)
     int w = 14 + (detail & 7);
     sw_fill(x,y,x+w,y+17,detail & 8 ? SW_TAG : SW_STEEL);
     if (detail & 16) {
-        sw_box(x+4,y+3,x+w-4,y+11,SW_SHADOW);
+        sw_fill(x+4,y+3,x+w-4,y+11,SW_SHADOW);
         sw_line(x+4,y+7,x+w-4,y+7,SW_LIGHT);
     } else {
         sw_line(x+3,y+11,x+w-3,y+3,SW_SHADOW);
@@ -151,14 +145,13 @@ static void sw_platform(uint32_t phase, int y)
         uint32_t detail = sw_detail(SW_PLATFORM,bay.cell,4,0);
         int x = bay.x, seam = x+8+(detail & 15);
         sw_line(seam,y+9,seam,y+45,SW_MORTAR);
-        if (detail & 1) sw_line(x+43,y+36,x+43,y+63,SW_MORTAR);
         int poster = x+21+(int)((detail>>5)&15);
         /* One poster per two bays keeps the train, posts and stair
          * silhouette within the stroke budget even on a shared landing. */
         uint32_t pair = sw_detail(SW_PLATFORM,bay.cell >> 1,2,83);
         if ((bay.cell & 1) == (int)(pair & 1))
             sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
-        }
+    }
     /* A three-car consist, including a pause with an empty track. Only
      * car bodies intersecting the viewport are submitted. */
     int train = sw_train_x(phase);
@@ -212,7 +205,6 @@ static void sw_storefront(int x, int y, uint32_t detail)
         for (int step = 0; step < 3; step++)
             sw_line(x+22-step*3,y+71+step*3,x+43+step*3,y+71+step*3,SW_BRICK);
         sw_line(x+22,y+70,x+15,y+77,SW_LIGHT);
-        if (detail & 2) sw_tag(x+52,y+70);
     }
 }
 
@@ -267,13 +259,29 @@ static void sw_street(uint32_t phase, int y)
     sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_STEEL);
     sw_line(0,y+82,239,y+82,SW_MORTAR);
     sw_line(0,y+93,239,y+93,SW_MORTAR);
+}
+
+static void sw_street_details(uint32_t phase, int y, unsigned limit)
+{
+    if (y >= 100 || y + 93 < 0) return;
+    for (sw_strip p = sw_first(phase * 16u >> 16,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
+        uint32_t detail = sw_detail(SW_STREET,p.cell,4,0);
+        if ((detail & 3) == 2 && sw_geometry.count + SW_TAG_STROKES <= limit)
+            sw_tag(p.x+52,y+70);
+    }
     for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.cell++, p.x += 96) {
         sw_geometry.cells++;
         uint32_t detail = sw_detail(SW_STREET,p.cell,4,41);
         int x = p.x+10+(int)((detail>>3)&31);
+        if (sw_geometry.count + SW_CURB_STROKES > limit) continue;
         if ((detail & 3) == 3) sw_bike(x,y);
         else if (detail & 1) sw_car(x,y,detail);
     }
+}
+
+static void sw_street_lamps(uint32_t phase, int y)
+{
+    if (y >= 100 || y + 93 < 0) return;
     for (sw_strip p = sw_first(phase * SW_WALK >> 16,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
         sw_geometry.cells++;
         int x = p.x+35+(int)(sw_detail(SW_STREET,p.cell,4,91)&31);
@@ -305,8 +313,10 @@ static void sw_stairs(int x, int from, int to, int eye)
         int left = x+8*step, a = y+rise*step/8, b = y+rise*(step+1)/8;
         sw_fill(left,a < b ? a-17 : b-17,left+7,a > b ? a+2 : b+2,SW_SHADOW);
         sw_line(left,a,left+8,a,SW_RAIL);
-        sw_line(left+8,a,left+8,b,SW_RAIL);
-        if (!(step & 1)) sw_line(left,a-16,left,a,SW_STEEL);
+        /* Every other riser also supports the handrail. The post and
+         * riser share a column and meet, so emit their union once. */
+        int top = (step & 1) ? b : b-16;
+        sw_line(left+8,top < a ? top : a,left+8,b > a ? b : a,SW_RAIL);
     }
     sw_line(x,y-16,x+64,y+rise-16,SW_LIGHT);
     sw_line(x+64,y+rise-16,x+64,y+rise,SW_STEEL);
@@ -320,6 +330,18 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_geometry.dropped = sw_geometry.cells = sw_geometry.submissions = 0;
     sw_street(phase,-eye);
     sw_platform(phase,SW_RISE-eye);
+    /* Mandatory visible maxima: street 86 (9 skyline + 5*13 facades +
+     * 3 curb lines + 3*3 lamps); platform 80 (8 wall + 5 seams +
+     * 3*4 posters + 3*12 train + 4 floor + 3 visible rail ties + 3*4 posts).
+     * Only one 26-stroke stair bay intersects during either transition.
+     * Two can intersect only near the loop seam, with no visible platform.
+     * Reserve lamps and stairs before accepting whole optional motifs.
+     * The street details are vertically separate from the platform. */
+    _Static_assert(86 + 80 + SW_STAIR_STROKES <= SW_CAP, "shared landing budget");
+    _Static_assert(86 + 2*SW_STAIR_STROKES <= SW_CAP, "street seam budget");
+    unsigned stairs = route.level == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
+    sw_street_details(phase,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
+    sw_street_lamps(phase,-eye);
     /* Fixed entrance bays in the same moving world, visible on approach
      * and departure, not spawned at the route state boundary. */
     sw_stairs(120+2*SW_WALK-walk,SW_STREET,SW_PLATFORM,eye);

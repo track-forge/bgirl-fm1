@@ -32,6 +32,18 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
     return graph_hash();
 }
 
+#ifndef BGIRL_PARENT_SUBWAY
+static void check_geometry(uint32_t phase)
+{
+    sw_scene(phase,graph_h(),sw_journey(phase));
+    if (sw_geometry.dropped)
+        fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
+                subway_seed,phase,sw_geometry.dropped,graph_h());
+    assert(!sw_geometry.dropped);
+    assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+}
+#endif
+
 static void advance_song_to(uint32_t phase)
 {
     for (unsigned block = 0; block < 20000 && (block_party_phase >> 16) < phase; block++)
@@ -150,15 +162,29 @@ int main(int argc, char **argv)
             }
         }
 #ifndef BGIRL_PARENT_SUBWAY
+        /* Exact review reproducer through publish and the real HOME draw. */
+        (void)subway_frame(182598,361798);
+        printf("Review case seed=361798 phase=182598 height=%u emitted=%u clipped=%u dropped=%u\n",
+               graph_h(),sw_geometry.count,sw_geometry.clipped,sw_geometry.dropped);
+        /* Cover both transitions and their boundaries at finer steps with
+         * widely spaced seeds, including the failing seed. */
+        unsigned transition_peak = 0;
+        const uint32_t entrances[] = {2u<<16, 12u<<16};
+        for (uint32_t i = 0; i < 4096; i++) {
+            subway_seed = 361798u + i*0x9e3779b9u;
+            for (unsigned stair = 0; stair < NELEM(entrances); stair++) {
+                for (uint32_t offset = 0; offset <= (2u<<16); offset += 512) {
+                    check_geometry(entrances[stair] + offset);
+                    if (sw_geometry.count > transition_peak) transition_peak = sw_geometry.count;
+                }
+            }
+        }
+        printf("Transition sweep height=%u emitted=%u dropped=0\n",graph_h(),transition_peak);
+        if (transition_peak > max_emitted) max_emitted = transition_peak;
         for (unsigned seed = 0; seed < 1024; seed++) {
             subway_seed = seed;
             for (uint32_t phase = 0; phase < (16u<<16); phase += 1024) {
-                sw_scene(phase,graph_h(),sw_journey(phase));
-                if (sw_geometry.dropped)
-                    fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
-                            seed,phase,sw_geometry.dropped,graph_h());
-                assert(!sw_geometry.dropped);
-                assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+                check_geometry(phase);
                 if (sw_geometry.count > max_emitted) max_emitted = sw_geometry.count;
                 if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
                 if (sw_geometry.cells > max_cells) max_cells = sw_geometry.cells;
