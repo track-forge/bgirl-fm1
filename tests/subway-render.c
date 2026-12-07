@@ -223,6 +223,22 @@ static void check_panel(const char *out, int large)
     assert(subway_home() && !subway_ui.overlay && subway_ui.rate == 2);
     assert(!memcmp(before,host_screen,sizeof before));
 
+    turn(EN_K1,-1);
+    assert(subway_ui.overlay);
+    cin_bars = 1;
+    transport_req = 1;
+    events_block(32);
+    assert(seq_counting());
+    frame();
+    turn(EN_K1,1);
+    assert(!subway_ui.overlay && !subway_ui.active && subway_ui.rate == 1);
+    transport_req = 2;
+    events_block(32); subway_publish();
+    assert(!seq_counting());
+    frame();
+    assert(subway_ui.active && !subway_ui.overlay);
+    turn(EN_K1,1);
+
     ui.confirm = CF_CLEAR_MOTION;
     ui.force = 1;
     frame();

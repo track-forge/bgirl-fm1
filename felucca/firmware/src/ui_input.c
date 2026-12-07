@@ -1532,7 +1532,7 @@ static void ui_notices(void)
 static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    int scenic_before = subway_home();
+    int scenic_before = subway_home() && !seq_counting();
     int menu_before = ui.menu;
     uint32_t home, rec, save;
     uint32_t oct;
@@ -1846,7 +1846,7 @@ static void ui_input(void)
             lock_ms = fm1_ms | 1u;
         }
     }
-    int scenic_after = subway_home();
+    int scenic_after = subway_home() && !seq_counting();
     if (!scenic_after || !scenic_before)
         subway_hide();
     for (k = 0; k < 4u && !kq; k++) {

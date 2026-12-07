@@ -1738,8 +1738,9 @@ static void ui_draw(void)
     static uint8_t counting;
     style_apply();
     ui.frame++;
-    if (counting != (uint8_t)seq_counting()) {          /* a count-in began or ended: the page drawn again after it */
-        counting = (uint8_t)seq_counting();
+    uint8_t count_in = (uint8_t)seq_counting();
+    if (counting != count_in) {          /* a count-in began or ended: the page drawn again after it */
+        counting = count_in;
         ui.force = 1;
     }
     if (!scr_frame()) {                                 /* MENU > SCREEN OFF: dark (or waking), nothing drawn */
@@ -1751,7 +1752,7 @@ static void ui_draw(void)
 }
 static void ui_draw_page(uint32_t counting)
 {
-    int scenic = subway_home();
+    int scenic = subway_home() && !counting;
     if (!scenic) subway_hide();
     if (ui.uboot) {
         draw_uboot();
