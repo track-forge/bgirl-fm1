@@ -20,7 +20,14 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
     block_party_phase = (uint64_t)phase << 16;
     subway_publish();
     draw(S_ENV);
-    assert(sw_geometry.attempted < SW_CAP);
+    assert(sw_geometry.count <= SW_CAP);
+#ifndef BGIRL_PARENT_SUBWAY
+    if (sw_geometry.dropped)
+        fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
+                subway_seed,phase,sw_geometry.dropped,graph_h());
+    assert(!sw_geometry.dropped);
+    assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+#endif
     assert(sw_geometry.count > 10);
     return graph_hash();
 }
@@ -82,6 +89,23 @@ int main(int argc, char **argv)
     const char *names[] = {"street","down-entry","down-exit","platform","train-a",
         "train-b","train-c","up-entry","up-exit","street-return"};
     unsigned max_attempts = 0, max_emitted = 0;
+    const char *capture = getenv("BGIRL_NATIVE_SUBWAY_SEQUENCE");
+    unsigned capture_seed = capture ? (unsigned)strtoul(capture,NULL,0) : 0x106;
+    if (!capture_seed) capture_seed = 0x106;
+#ifndef BGIRL_PARENT_SUBWAY
+    unsigned max_cells = 0, max_submissions = 0;
+    assert(sw_first(-1,64).cell == -1 && sw_first(-1,64).x == -63);
+    assert(sw_first(63,64).cell == 0 && sw_first(64,64).cell == 1);
+    assert(sw_eye(sw_journey((4u<<16)-1)) == SW_RISE-1);
+    assert(sw_eye(sw_journey(4u<<16)) == SW_RISE);
+    assert(sw_eye(sw_journey((14u<<16)-1)) == 0);
+    assert(sw_eye(sw_journey(14u<<16)) == 0);
+    subway_seed = 0x106;
+    assert(sw_train_x(5u<<16)-sw_train_x((5u<<16)+16384) > 16);
+    uint32_t detail = sw_detail(SW_STREET,0,4,0);
+    subway_seed = 0x107;
+    assert((detail & 3) != (sw_detail(SW_STREET,0,4,0) & 3));
+#endif
     for (int large = 0; large < 2; large++) {
         stage_setup(0); pal(UI_STUDIO_INDEX);
         ui_home_view = HV_SUBWAY;
@@ -96,6 +120,8 @@ int main(int argc, char **argv)
             if (i) assert(hashes[i] != hashes[i-1]);
             printf("%s phase=%u hash=%08x\n",name,phases[i],hashes[i]);
         }
+        printf("capture: %s y=%u height=%u seed=%u step=8192 Q16 bars\n",
+               large?"large":"normal",graph_y(),graph_h(),capture_seed);
         uint32_t readouts = readout_hash();
         for (unsigned seed = 1; seed < 6; seed++) {
             for (int i = NELEM(phases)-1; i >= 0; i--) {
@@ -107,10 +133,38 @@ int main(int argc, char **argv)
             }
         }
         for (unsigned i = 0; i < 512; i++) {
-            (void)subway_frame(i*2048,0x106u);
+            uint32_t dense = subway_frame(i*2048,capture_seed);
+            if (capture_seed == 0x106) {
+                for (unsigned check = 0; check < NELEM(phases); check++)
+                    if (phases[check] == i*2048) assert(dense == hashes[check]);
+            }
             if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
             if (sw_geometry.count > max_emitted) max_emitted = sw_geometry.count;
+#ifndef BGIRL_PARENT_SUBWAY
+            if (sw_geometry.submissions > max_submissions) max_submissions = sw_geometry.submissions;
+#endif
+            if (capture && !(i & 3)) {
+                char name[64];
+                snprintf(name,sizeof name,"%s-series-%03u",large?"large":"normal",i/4);
+                write_ppm(argv[1],"SUBWAY",name);
+            }
         }
+#ifndef BGIRL_PARENT_SUBWAY
+        for (unsigned seed = 0; seed < 256; seed++) {
+            subway_seed = seed;
+            for (uint32_t phase = 0; phase < (16u<<16); phase += 1024) {
+                sw_scene(phase,graph_h(),sw_journey(phase));
+                if (sw_geometry.dropped)
+                    fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
+                            seed,phase,sw_geometry.dropped,graph_h());
+                assert(!sw_geometry.dropped);
+                assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+                if (sw_geometry.count > max_emitted) max_emitted = sw_geometry.count;
+                if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
+                if (sw_geometry.cells > max_cells) max_cells = sw_geometry.cells;
+            }
+        }
+#endif
         sw_route down = sw_journey(2u<<16), up = sw_journey(12u<<16);
         assert(down.level == 0 && down.target == -1 && sw_journey(4u<<16).level == down.target);
         assert(up.level == -1 && up.target == 0 && sw_journey(14u<<16).level == up.target);
@@ -122,6 +176,10 @@ int main(int argc, char **argv)
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
         check_section_accent();
     }
-    printf("Native RGB565 PASS candidates=%u/%u emitted=%u cached=%zu state=%zu\n",
+#ifndef BGIRL_PARENT_SUBWAY
+    printf("Geometry maxima: cells=%u band submissions (capture seed)=%u dropped=0\n",
+           max_cells,max_submissions);
+#endif
+    printf("Native RGB565 PASS requested=%u storage-cap=%u emitted=%u geometry=%zu state=%zu\n",
            max_attempts,SW_CAP,max_emitted,sizeof sw_geometry,sizeof subway_graph);
 }

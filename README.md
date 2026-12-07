@@ -436,7 +436,9 @@ the scene before playback starts. ANIM IDLE does not animate it while stopped.
 ## SUBWAY HOME
 
 Choose **MENU → DISPLAY → HOME → SUBWAY**. Play to travel from street level
-down to the platform, alongside a passing train, then back up to street level.
+past scrolling storefronts and stoops, down to a tiled platform with passing
+train cars, then back up to street level. Near lamps and posts pass faster
+than the facades and skyline. The existing SUBWAY HOME selection stays saved.
 The two stair trips show the direction and destination; the 16-bar route
 starts again with the transport. Stop holds the view. External clock follows
 the sequencer's bounded between-pulse interpolation and stops on clock loss;
@@ -444,4 +446,5 @@ a MIDI Continue keeps the position, and a fresh Start resets it.
 
 The browser chooses a visual seed at emulator boot. The seed survives menu
 and project changes within that session and does not affect the music. The
-art is original; no assets are downloaded by the renderer.
+seed determines landmark variants and placement. The art is original; no
+assets are downloaded by the renderer.

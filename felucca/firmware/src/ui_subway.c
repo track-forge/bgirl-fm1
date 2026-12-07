@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Original wire art: a sidewalk, stairwell and island-platform journey.
- * Forward distance follows musical phase, not wall time or repaint count.
+ * Lateral distance follows musical phase, not wall time or repaint count.
  */
 #include "../../../lib/cyberart-fm1-adapter/native.h"
 
 enum { SW_STREET = 0, SW_PLATFORM = -1, SW_CAP = 192 };
-enum { SW_MORTAR, SW_STRUCTURE, SW_RAIL, SW_LIGHT, SW_TAG, SW_INKS };
+enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
+       SW_SKY, SW_SHADOW, SW_INKS, SW_FILL = 128 };
+enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32 };
 typedef struct {
     int8_t level, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
@@ -18,7 +20,7 @@ static struct {
 } subway_graph;
 static struct {
     ca_fm1_camera camera;
-    uint32_t count, attempted;
+    uint32_t count, attempted, clipped, dropped, cells, submissions;
     sw_stroke stroke[SW_CAP];
 } sw_geometry;
 
@@ -44,152 +46,282 @@ static uint32_t sw_hash(uint32_t seed, int level, int cell)
     return hash ^ (hash >> 16);
 }
 
-static void sw_line(int x, int y, int z, int xx, int yy, int zz, uint8_t ink)
+/* Planar elevations use pixel columns and a 100-unit vertical canvas.
+ * Short angled returns suggest depth without a perspective vanishing point. */
+static void sw_emit(int x, int y, int xx, int yy, uint8_t ink)
+{
+    sw_geometry.attempted++;
+    if (sw_geometry.count == SW_CAP) {
+        sw_geometry.dropped++;
+        return;
+    }
+    sw_geometry.stroke[sw_geometry.count++] = (sw_stroke){x,y,xx,yy,ink};
+}
+
+static void sw_line(int x, int y, int xx, int yy, uint8_t ink)
 {
     ca_fm1_pixels p;
-    if (sw_geometry.attempted >= SW_CAP) return;
-    sw_geometry.attempted++;
-    if (!ca_fm1_project(sw_geometry.camera, (ca_fm1_point3){x,y,z},
-                       (ca_fm1_point3){xx,yy,zz}, &p)) return;
-    sw_geometry.stroke[sw_geometry.count++] = (sw_stroke){p.x0,p.y0,p.x1,p.y1,ink};
-}
-
-/* Side elevation panels, with the art extending in depth rather than
- * sliding laterally across the glass. */
-static void sw_panel(int x, int y, int bottom, int z, int end, uint8_t ink)
-{
-    sw_line(x,y,z,x,y,end,ink);
-    sw_line(x,bottom,z,x,bottom,end,ink);
-    sw_line(x,y,z,x,bottom,z,ink);
-    sw_line(x,y,end,x,bottom,end,ink);
-}
-
-static void sw_crown(int x, int z, uint32_t detail)
-{
-    int span = 62 + (detail & 31u);
-    int height = 43 + ((detail >> 5) & 15u);
-    const int y = -33;
-    sw_line(x,y,z,x,y-height,z-12,SW_TAG);
-    sw_line(x,y-height,z-12,x,y-20,z+span/4,SW_TAG);
-    sw_line(x,y-20,z+span/4,x,y-height-10,z+span/2,SW_TAG);
-    sw_line(x,y-height-10,z+span/2,x,y-20,z+span*3/4,SW_TAG);
-    sw_line(x,y-20,z+span*3/4,x,y-height,z+span+12,SW_TAG);
-    sw_line(x,y-height,z+span+12,x,y,z+span,SW_TAG);
-    sw_line(x,y,z,x,y,z+span,SW_TAG);
-    sw_line(x,y+10,z,x,y+10,z+span,SW_TAG);
-}
-
-static void sw_platform(int travel, int landing, int stairs)
-{
-    /* Whole-cell tile recycling; a full loop advances 16 cells. */
-    const int stride = 240, left = landing - travel % stride;
-    const int cell = travel / stride;
-    for (int i = stairs ? 2 : 4; i >= 0; i--) {
-        int z = left + i * stride;
-        uint32_t detail = sw_hash(subway_seed, SW_PLATFORM, (cell + i) & 15);
-        for (int row = 0; row < 3; row++) {
-            int y = -115 + 52 * row;
-            int join = z + (row & 1 ? 82 : 147) + (int)(detail & 15u);
-            sw_line(-244,y,z,-244,y,z+stride,SW_MORTAR);
-            sw_line(-244,y,join,-244,y+52,join,SW_MORTAR);
-        }
-        int poster = z + 49 + (int)((detail >> 10) & 31u);
-        if (detail & 1) {
-            sw_panel(-239,-102,31,poster,poster+98,SW_LIGHT);
-            sw_line(-238,-75,poster+16,-238,10,poster+80,SW_TAG);
-            sw_line(-238,10,poster+16,-238,-51,poster+57,SW_TAG);
-        } else {
-            sw_crown(-239,poster,detail);
-        }
-        int post = z + 156 + (int)((detail >> 5) & 31u);
-        sw_panel(87,-178,120,post,post+24,SW_STRUCTURE);
-        sw_line(105,-166,post,105,120,post,SW_LIGHT);
-        sw_line(136,148,z,304,148,z,SW_MORTAR);
-        sw_line(-175,-177,z+45,-56,-177,z+45,SW_LIGHT);
-        sw_line(-175,-177,z+45,-175,-177,z+121,SW_LIGHT);
+    if (!ca_fm1_project(sw_geometry.camera, (ca_fm1_point3){x,y*sw_geometry.camera.h/100,128},
+                       (ca_fm1_point3){xx,yy*sw_geometry.camera.h/100,128}, &p)) {
+        sw_geometry.attempted++;
+        sw_geometry.clipped++;
+        return;
     }
-    for (int x = 112; x <= 304; x += 48)
-        sw_line(x,x < 160 ? 120 : 148,landing,x,x < 160 ? 120 : 148,2100,SW_RAIL);
-    sw_line(-244,120,landing,-244,120,2100,SW_STRUCTURE);
-    sw_line(-244,-177,landing,-244,-177,2100,SW_STRUCTURE);
-    sw_line(105,114,landing,105,114,2100,SW_LIGHT);
+    sw_emit(p.x0,p.y0,p.x1,p.y1,ink);
+}
 
-    /* Oncoming carriage lane has a different speed from the footpath.
-     * Inter-car gaps, framed windows and door seams remain rigid on a pass. */
-    int train = landing - (travel * 5 / 2) % 960;
-    for (int car = 1; car >= 0; car--) {
-        int z = train + car * 960;
-        uint32_t detail = sw_hash(subway_seed, SW_PLATFORM, 24 + ((travel * 5 / 2 / 960 + car) & 1));
-        if (car == 0 && z + 890 < 64) continue;
-        sw_panel(213,-123,105,z,z+890,SW_STRUCTURE);
-        sw_line(213,67,z,213,67,z+890,SW_LIGHT);
-        for (int win = 0; win < 4; win++) {
-            int w = z + 76 + win * 208;
-            sw_panel(210,-86,-13,w,w+105+(int)(detail & 31u),SW_LIGHT);
-            sw_line(210,-95,w+158,210,66,w+158,SW_STRUCTURE);
+static void sw_fill(int x, int y, int xx, int yy, uint8_t ink)
+{
+    int h = sw_geometry.camera.h;
+    y = y*h/100;
+    yy = yy*h/100;
+    if (xx < 0 || x >= SW_WIDTH || yy < 0 || y >= h) {
+        sw_geometry.attempted++;
+        sw_geometry.clipped++;
+        return;
+    }
+    sw_emit(x < 0 ? 0 : x,y < 0 ? 0 : y,xx >= SW_WIDTH ? SW_WIDTH-1 : xx,
+            yy >= h ? h-1 : yy,ink | SW_FILL);
+}
+
+static void sw_box(int x, int y, int xx, int yy, uint8_t ink)
+{
+    sw_line(x,y,xx,y,ink);
+    sw_line(x,yy,xx,yy,ink);
+    sw_line(x,y,x,yy,ink);
+    sw_line(xx,y,xx,yy,ink);
+}
+
+typedef struct { int cell, x; } sw_strip;
+
+static sw_strip sw_first(int travel, int stride)
+{
+    int rem = travel % stride;
+    if (rem < 0) rem += stride;
+    return (sw_strip){(travel-rem)/stride,-rem};
+}
+
+static uint32_t sw_detail(int level, int cell, int period, int salt)
+{
+    /* Every layer completes an integral number of cells at bar 16. */
+    return sw_hash(subway_seed,level,(cell & (period-1)) + salt);
+}
+
+static void sw_poster(int x, int y, uint32_t detail)
+{
+    int w = 14 + (detail & 7);
+    sw_fill(x,y,x+w,y+17,detail & 8 ? SW_TAG : SW_STEEL);
+    if (detail & 16) {
+        sw_box(x+4,y+3,x+w-4,y+11,SW_SHADOW);
+        sw_line(x+4,y+7,x+w-4,y+7,SW_LIGHT);
+    } else {
+        sw_line(x+3,y+11,x+w-3,y+3,SW_SHADOW);
+        sw_line(x+3,y+3,x+w-3,y+11,SW_LIGHT);
+    }
+    sw_line(x+3,y+14,x+w-4,y+14,SW_SHADOW);
+}
+
+static void sw_tag(int x, int y)
+{
+    sw_line(x,y,x,y-8,SW_TAG);
+    sw_line(x,y-8,x+6,y-3,SW_TAG);
+    sw_line(x+6,y-3,x+12,y-10,SW_TAG);
+    sw_line(x+12,y-10,x+18,y-3,SW_TAG);
+    sw_line(x+18,y-3,x+24,y-8,SW_TAG);
+    sw_line(x+24,y-8,x+24,y,SW_TAG);
+    sw_line(x,y,x+24,y,SW_TAG);
+}
+
+static int sw_train_x(uint32_t phase)
+{
+    uint32_t detail = sw_hash(subway_seed,SW_PLATFORM,241);
+    int motion = (int)(((phase * 105u) >> 16) + (detail & 127u));
+    return 270 - (motion % 840);
+}
+
+static void sw_platform(uint32_t phase, int y)
+{
+    if (y >= 100 || y + 99 < 0) return;
+    int wall = phase * 16u >> 16, walk = phase * SW_WALK >> 16;
+    sw_fill(0,y+6,239,y+63,SW_SHADOW);
+    for (int row = 9; row <= 63; row += 9)
+        sw_line(0,y+row,239,y+row,SW_MORTAR);
+    for (sw_strip bay = sw_first(wall,64); bay.x < SW_WIDTH; bay.cell++, bay.x += 64) {
+        sw_geometry.cells++;
+        uint32_t detail = sw_detail(SW_PLATFORM,bay.cell,4,0);
+        int x = bay.x, seam = x+8+(detail & 15);
+        sw_line(seam,y+9,seam,y+45,SW_MORTAR);
+        sw_line(x+43,y+36,x+43,y+63,SW_MORTAR);
+        int poster = x+21+(int)((detail>>5)&15);
+        sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
         }
-        sw_line(205,86,z,286,86,z,SW_RAIL);
-        sw_line(218,45,z,247,45,z,SW_LIGHT);
+    /* A three-car consist, including a pause with an empty track. Only
+     * car bodies intersecting the viewport are submitted. */
+    int train = sw_train_x(phase);
+    for (int car = 0; car < 3; car++) {
+        int x = train + car*104;
+        if (x+98 < 0 || x >= SW_WIDTH) continue;
+        sw_fill(x,y+34,x+98,y+70,SW_STEEL);
+        sw_line(x,y+34,x+98,y+34,SW_LIGHT);
+        sw_line(x,y+63,x+98,y+63,SW_TAG);
+        for (int window = 0; window < 3; window++) {
+            int w = x+8+window*29;
+            sw_fill(w,y+40,w+18,y+52,SW_SHADOW);
+            sw_line(w,y+40,w+18,y+40,SW_LIGHT);
+        }
+        sw_line(x+33,y+38,x+33,y+63,SW_SHADOW);
+        sw_line(x+46,y+38,x+46,y+63,SW_SHADOW);
+        sw_line(x+59,y+38,x+59,y+63,SW_SHADOW);
+    }
+    sw_line(0,y+72,239,y+72,SW_STEEL);
+    sw_fill(0,y+SW_FLOOR,239,y+99,SW_SHADOW);
+    sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_RAIL);
+    sw_line(0,y+84,239,y+84,SW_MORTAR);
+    for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.x += 96) {
+        sw_geometry.cells++;
+        sw_line(p.x,y+78,p.x-11,y+84,SW_RAIL);
+    }
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
+        sw_geometry.cells++;
+        int x = p.x+34+(int)(sw_detail(SW_PLATFORM,p.cell,4,91)&31);
+        sw_fill(x,y+10,x+6,y+80,SW_SHADOW);
+        sw_line(x,y+10,x,y+80,SW_STEEL);
+        sw_line(x+6,y+13,x+6,y+80,SW_MORTAR);
+        sw_line(x-5,y+11,x+10,y+11,SW_LIGHT);
     }
 }
 
-static void sw_street(int travel, int landing)
+static void sw_storefront(int x, int y, uint32_t detail)
 {
-    int start = landing - travel % 240;
-    for (int i = 6; i >= 0; i--) {
-        int z = start + 240 * i;
-        uint32_t detail = sw_hash(subway_seed, SW_STREET, (travel / 240 + i) & 15);
-        int roof = -186 - (int)(detail & 127u);
-        int x = -248 - (int)((detail >> 7) & 63u);
-        sw_panel(x,roof,120,z,z+215,SW_STRUCTURE);
-        sw_line(x,roof,z,x-105,roof,z,SW_STRUCTURE);
-        for (int row = 0; row < 2; row++)
-            sw_panel(x+1,roof+56+80*row,roof+91+80*row,z+52,z+126,SW_MORTAR);
-        sw_line(-185,120,z,88,120,z,SW_MORTAR);
-        sw_line(215,135,z+32,215,135,z+144,SW_LIGHT);
-        if (detail & 4) {
-            sw_line(182,120,z,182,-168,z,SW_STRUCTURE);
-            sw_line(182,-168,z,138,-181,z,SW_LIGHT);
-        }
+    if (detail & 1) {
+        sw_line(x+6,y+51,x+6,y+SW_FLOOR,SW_BRICK);
+        sw_line(x+57,y+51,x+57,y+SW_FLOOR,SW_BRICK);
+        sw_fill(x+6,y+49,x+57,y+55,SW_TAG);
+        for (int stripe = 11; stripe <= 31; stripe += 16)
+            sw_line(x+stripe,y+49,x+stripe-3,y+55,SW_LIGHT);
+        sw_fill(x+12,y+58,x+34,y+70,SW_BRICK);
+        sw_fill(x+13,y+59,x+33,y+69,SW_SHADOW);
+        sw_line(x+42,y+57,x+42,y+SW_FLOOR,SW_LIGHT);
+    } else {
+        sw_fill(x+24,y+49,x+41,y+71,SW_BRICK);
+        sw_fill(x+25,y+51,x+40,y+71,SW_SHADOW);
+        for (int step = 0; step < 3; step++)
+            sw_line(x+22-step*3,y+71+step*3,x+43+step*3,y+71+step*3,SW_BRICK);
+        sw_line(x+22,y+70,x+15,y+77,SW_LIGHT);
+        if (detail & 2) sw_tag(x+52,y+70);
     }
-    sw_line(89,120,landing,89,120,2100,SW_STRUCTURE);
-    sw_line(94,134,landing,94,134,2100,SW_RAIL);
-    sw_line(-186,120,landing,-186,120,2100,SW_RAIL);
-
-    /* Entrance mouth on the sidewalk: canopy, posts and descending rail. */
-    int entrance = landing + 650 - travel % 480;
-    sw_panel(-117,-52,120,entrance,entrance+128,SW_LIGHT);
-    sw_panel(32,-52,120,entrance,entrance+128,SW_LIGHT);
-    sw_line(-117,-52,entrance,32,-52,entrance,SW_TAG);
-    sw_line(-117,-52,entrance+128,32,-52,entrance+128,SW_STRUCTURE);
-    sw_line(-117,70,entrance,-117,120,entrance+128,SW_TAG);
 }
 
-static void sw_stairs(sw_route route, int travel)
+static void sw_car(int x, int y, uint32_t detail)
 {
-    int down = route.target < route.level;
-    int walk = (int)(route.progress * 856u >> 16);
-    int eye = (down ? 1 : -1) * walk * 31 / 72;
-    int depth = 920 - walk;
-    /* Geometry on the target landing is already advancing behind the last
-     * riser. It becomes the main scene at the edge's exact endpoint. */
-    if (down) sw_platform(travel,depth,1);
-    else sw_street(travel,depth);
-    for (int n = 12; n >= 0; n--) {
-        int z = 56 + 72 * n - walk;
-        int y = 118 + (down ? 31 : -31) * n - eye;
-        int riser = down ? 31 : -31;
-        sw_line(-118,y,z,118,y,z,SW_RAIL);
-        sw_line(-118,y-riser,z,118,y-riser,z,SW_STRUCTURE);
-        sw_line(-118,y,z,-118,y-riser,z,SW_STRUCTURE);
-        sw_line(118,y,z,118,y-riser,z,SW_STRUCTURE);
+    int roof = y+78-(int)(detail & 3);
+    sw_fill(x,y+83,x+44,y+89,SW_TAG);
+    sw_line(x,y+83,x+8,roof,SW_TAG);
+    sw_line(x+8,roof,x+30,roof,SW_TAG);
+    sw_line(x+30,roof,x+44,y+83,SW_TAG);
+    sw_line(x+18,roof,x+18,y+83,SW_LIGHT);
+    sw_fill(x+6,y+88,x+11,y+92,SW_MORTAR);
+    sw_fill(x+33,y+88,x+38,y+92,SW_MORTAR);
+    sw_line(x+41,y+84,x+44,y+84,SW_LIGHT);
+}
+
+static void sw_bike(int x, int y)
+{
+    sw_fill(x,y+86,x+5,y+90,SW_STEEL);
+    sw_fill(x+18,y+86,x+23,y+90,SW_STEEL);
+    sw_line(x+3,y+87,x+8,y+81,SW_LIGHT);
+    sw_line(x+8,y+81,x+16,y+81,SW_LIGHT);
+    sw_line(x+16,y+81,x+21,y+87,SW_LIGHT);
+    sw_line(x+3,y+87,x+12,y+87,SW_LIGHT);
+    sw_line(x+12,y+87,x+16,y+81,SW_LIGHT);
+    sw_line(x+16,y+81,x+19,y+79,SW_STEEL);
+}
+
+static void sw_street(uint32_t phase, int y)
+{
+    if (y >= 100 || y + 93 < 0) return;
+    for (sw_strip p = sw_first(phase * 8u >> 16,32); p.x < SW_WIDTH; p.cell++, p.x += 32) {
+        sw_geometry.cells++;
+        int roof = 10+(int)(sw_detail(SW_STREET,p.cell,4,131)&15);
+        sw_fill(p.x,y+roof,p.x+26,y+60,SW_SKY);
     }
-    int floor = 118 - eye;
-    int end = floor + (down ? 372 : -372);
-    sw_line(-118,floor-88,56-walk,-118,end-88,920-walk,SW_LIGHT);
-    sw_line(118,floor-88,56-walk,118,end-88,920-walk,SW_LIGHT);
-    sw_line(-139,floor-146,56-walk,-139,end-146,920-walk,SW_MORTAR);
-    sw_line(139,floor-146,56-walk,139,end-146,920-walk,SW_MORTAR);
+    for (sw_strip p = sw_first(phase * 16u >> 16,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
+        sw_geometry.cells++;
+        int x = p.x;
+        uint32_t detail = sw_detail(SW_STREET,p.cell,4,0);
+        int roof = 23+(int)((detail>>3)&15), right = x+55+(int)((detail>>9)&7);
+        sw_fill(x,y+roof,right,y+SW_FLOOR,SW_SHADOW);
+        sw_line(x,y+roof,right,y+roof,SW_BRICK);
+
+        sw_line(right,y+roof,right+4,y+roof+4,SW_BRICK);
+        for (int n = 0; n < 2; n++) {
+            int w = x+11+n*26;
+            sw_fill(w,y+roof+6,w+7,y+roof+12,SW_RAIL);
+        }
+        sw_storefront(x,y,detail);
+    }
+    sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_STEEL);
+    sw_line(0,y+82,239,y+82,SW_MORTAR);
+    sw_line(0,y+93,239,y+93,SW_MORTAR);
+    for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.cell++, p.x += 96) {
+        sw_geometry.cells++;
+        uint32_t detail = sw_detail(SW_STREET,p.cell,4,41);
+        int x = p.x+10+(int)((detail>>3)&31);
+        if ((detail & 3) == 3) sw_bike(x,y);
+        else if (detail & 1) sw_car(x,y,detail);
+    }
+    for (sw_strip p = sw_first(phase * SW_WALK >> 16,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
+        sw_geometry.cells++;
+        int x = p.x+35+(int)(sw_detail(SW_STREET,p.cell,4,91)&31);
+        sw_line(x,y+79,x,y+40,SW_STEEL);
+        sw_line(x,y+40,x+9,y+37,SW_STEEL);
+        sw_line(x+9,y+38,x+15,y+38,SW_LIGHT);
+    }
+}
+
+static int sw_elevation(int level)
+{
+    return -level * SW_RISE;
+}
+
+static int sw_eye(sw_route route)
+{
+    int start = sw_elevation(route.level), end = sw_elevation(route.target);
+    /* Use nonnegative operands, so ascending and descending meet the exact
+     * same endpoints (without signed-shift or negative division artifacts). */
+    return (start*(65536u-route.progress) + end*route.progress) >> 16;
+}
+
+static void sw_stairs(int x, int from, int to, int eye)
+{
+    if (x+64 < 0 || x >= SW_WIDTH) return;
+    int y = SW_FLOOR + sw_elevation(from) - eye;
+    int rise = sw_elevation(to) - sw_elevation(from);
+    for (int step = 0; step < 8; step++) {
+        int left = x+8*step, a = y+rise*step/8, b = y+rise*(step+1)/8;
+        sw_fill(left,a < b ? a-17 : b-17,left+7,a > b ? a+2 : b+2,SW_SHADOW);
+        sw_line(left,a,left+8,a,SW_RAIL);
+        sw_line(left+8,a,left+8,b,SW_RAIL);
+        if (!(step & 1)) sw_line(left,a-16,left,a,SW_STEEL);
+    }
+    sw_line(x,y-16,x+64,y+rise-16,SW_LIGHT);
+    sw_line(x+64,y+rise-16,x+64,y+rise,SW_STEEL);
+}
+
+static void sw_scene(uint32_t phase, int h, sw_route route)
+{
+    int eye = sw_eye(route), walk = phase * SW_WALK >> 16;
+    sw_geometry.camera = (ca_fm1_camera){64,256,SW_WIDTH,h,0,0,128,128};
+    sw_geometry.count = sw_geometry.attempted = sw_geometry.clipped = 0;
+    sw_geometry.dropped = sw_geometry.cells = sw_geometry.submissions = 0;
+    sw_street(phase,-eye);
+    sw_platform(phase,SW_RISE-eye);
+    /* Fixed entrance bays in the same moving world, visible on approach
+     * and departure, not spawned at the route state boundary. */
+    sw_stairs(120+2*SW_WALK-walk,SW_STREET,SW_PLATFORM,eye);
+    sw_stairs(120+12*SW_WALK-walk,SW_PLATFORM,SW_STREET,eye);
+    sw_stairs(120+2*SW_WALK-walk+16*SW_WALK,SW_STREET,SW_PLATFORM,eye);
+    sw_stairs(120+12*SW_WALK-walk-16*SW_WALK,SW_PLATFORM,SW_STREET,eye);
 }
 
 static void draw_subway(void)
@@ -210,24 +342,24 @@ static void draw_subway(void)
     subway_graph.variant = variant;
     subway_graph.ms = fm1_ms;
     subway_graph.paints++;
-    uint32_t phase = word & SUB_PHASE_MASK;
-    int travel = (int)(((phase & ((16u << 16) - 1)) * 240u) >> 16);
+    uint32_t phase = word & ((16u << 16) - 1);
     sw_route route = sw_journey(phase);
-    sw_geometry.camera = (ca_fm1_camera){64,2050,240,h,121,h*46/100,107,h*46/100};
-    sw_geometry.count = sw_geometry.attempted = 0;
-    if (route.level != route.target) sw_stairs(route,travel);
-    else if (route.level == SW_PLATFORM) sw_platform(travel,64,0);
-    else sw_street(travel,64);
+    sw_scene(phase,h,route);
 
     int beat = (phase & 16383u) < 2700u;
     int section = word & SUB_SECTION;
-    uint16_t ink[SW_INKS] = {T_MID,T_TEXT,T_THEME,T_ACCENT,T_PLAY};
+    uint16_t ink[SW_INKS] = {T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF};
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
-        ink[SW_MORTAR] = 0x64acu;
-        ink[SW_STRUCTURE] = route.target == SW_PLATFORM ? 0x65ffu : 0xec91u;
+        ink[SW_MORTAR] = 0x3a8cu;
+        ink[SW_BRICK] = 0xd450u;
+        ink[SW_STEEL] = 0x548fu;
         ink[SW_RAIL] = 0xfd82u;
         ink[SW_LIGHT] = beat && (word & SUB_DROP) ? 0xffffu : section ? 0x7fffu : 0xbff6u;
         ink[SW_TAG] = 0xfc9eu;
+        ink[SW_SKY] = 0x294cu;
+        ink[SW_SHADOW] = 0x1928u;
+    } else if (section || (beat && (word & SUB_DROP))) {
+        ink[SW_LIGHT] = T_TEXT;
     }
     const char *sign = route.level == route.target ?
         (route.level == SW_PLATFORM ? "-1 PLATFORM" : "0 STREET") :
@@ -237,7 +369,12 @@ static void draw_subway(void)
         cv_oy = 0;
         for (uint32_t i = 0; i < sw_geometry.count; i++) {
             sw_stroke s = sw_geometry.stroke[i];
-            cv_line(s.x0,s.y0,s.x1,s.y1,ink[s.ink]);
+            if ((s.y0 < top && s.y1 < top) || (s.y0 >= cv_end && s.y1 >= cv_end)) continue;
+            sw_geometry.submissions++;
+            if (s.ink & SW_FILL)
+                cv_rect(s.x0,s.y0,s.x1-s.x0+1,s.y1-s.y0+1,ink[s.ink & ~SW_FILL]);
+            else
+                cv_line(s.x0,s.y0,s.x1,s.y1,ink[s.ink]);
         }
         cv_rect(4,4,85,18,T_BG);
         cv_text(6,5,&AF_C,sign,ink[SW_LIGHT]);
