@@ -109,13 +109,19 @@ fit, inter-core scheduling or deadlines on device.
 
 ## Reproduce locally
 
+The reusable recipe, exporter and renderers now live in the
+[standalone adapter](../../lib/cyberart-fm1-adapter/README.md) (#104).
+Street Signal still owns its BGIRL controls, layout and music-state bridge.
+
 Use the exact stacked parent `802fe5162e37dbb6139fefbfffc87ba2112d0b8e` (#100)
 and the checked-out spike head. Initialize pinned submodules and use the usual web
 dependencies in README. Commands below do not build or flash the device:
 
 ```sh
 EMU_CFLAGS=-DBGIRL_CYBERART_SPIKE ./build.sh --web
-node examples/cyberart-spike/export.mjs --check
+sh lib/cyberart-fm1-adapter/check.sh
+node lib/cyberart-fm1-adapter/export.mjs --check \
+  examples/cyberart-spike/street.json examples/cyberart-spike/street.h street
 sh examples/cyberart-spike/verify-native.sh local/cyberart-spike/native
 sh examples/cyberart-spike/verify-cost.sh local/cyberart-spike/cost
 python3 -m http.server 18902 --bind 127.0.0.1
