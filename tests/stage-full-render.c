@@ -41,7 +41,10 @@ static void frame_ink_clear(int x,int w,uint16_t color){
  assert(texts>0);
 }
 #endif
-int main(int argc,char **argv){const char *out=argc>1?argv[1]:"local/stage-rollout/after/native";char path[512],name[96];snprintf(path,sizeof path,"%s/report.txt",out);rep=fopen(path,"w");assert(rep);uint32_t cases=0,glyphs=0;
+#ifndef BGIRL_STAGE_RENDER_MAIN
+#define BGIRL_STAGE_RENDER_MAIN main
+#endif
+int BGIRL_STAGE_RENDER_MAIN(int argc,char **argv){const char *out=argc>1?argv[1]:"local/stage-rollout/after/native";char path[512],name[96];snprintf(path,sizeof path,"%s/report.txt",out);rep=fopen(path,"w");assert(rep);uint32_t cases=0,glyphs=0;
  for(uint32_t p=0;p<NPALETTES;p++)for(int large=0;large<2;large++)for(int style=0;style<2;style++)for(uint32_t s=0;s<NELEM(stage_names);s++){
   stage_setup(s);pal(p);ui_style=style;style_apply();ui_prefs=large?PREF_LARGE:0;snprintf(name,sizeof name,"%s-%s-%s",stage_names[s],large?"large":"normal",style?"line":"flat");cur_name=name;
   uint32_t h=stage_state();draw(S_ENV);assert(h==stage_state());lint();mono_check();cases++;if(p==UI_STUDIO_INDEX)write_ppm(out,"STUDIO",name);

@@ -379,6 +379,12 @@ EXPORT uint8_t *web_nor(void) { return nor; }
 EXPORT uint32_t web_nor_size(void) { return sizeof nor; }
 EXPORT void web_nor_erase(void) { memset(nor, 0xFF, sizeof nor); }
 EXPORT uint32_t web_flash_writes_count(void) { return web_flash_writes; }
+/* Visual-only entropy injected before boot; explicit values reproduce a session. */
+EXPORT void web_subway_seed(uint32_t seed)
+{
+    if (!web_booted) subway_seed = seed;
+}
+
 EXPORT void web_boot(void)
 {
     if (!web_booted)
@@ -855,6 +861,10 @@ EXPORT uint32_t web_bgirl_crew_info(uint32_t field)
     case 23:return TSEL->p[P_VCARR];
     case 24:return TSEL->p[P_VHOLD];
     case 25:return TSEL->p[P_VWET];
+    case 26:return subway_graph.word;
+    case 27:return subway_graph.paints;
+    case 28:return graph_y();
+    case 29:return graph_h();
     default:return 0;
     }
 }

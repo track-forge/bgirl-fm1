@@ -1402,6 +1402,18 @@ static int32_t click_beat_now(void)
     return clk_pos == CLK_START ? 0 : (int32_t)(clk_step >> 2);
 }
 
+/* Called after audio work has settled. UI never reads the mutable chain. */
+static void subway_publish(void)
+{
+    uint32_t word = (uint32_t)(block_party_phase >> 16) & SUB_PHASE_MASK;
+    if (song.playing) {
+        word |= SUB_RUNNING;
+        if (drop_active()) word |= SUB_DROP;
+        if (chain.running) word |= SUB_SECTION | ((uint32_t)(chain.row & 15u) << SUB_ROW_SHIFT);
+    }
+    BG_SNAPSHOT_STORE(&subway_state, word);
+}
+
 /* everything that happens between two rendered blocks */
 static void events_block(uint32_t n)
 {

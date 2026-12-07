@@ -106,6 +106,7 @@ if (typeof registerProcessor === "function") {
           ex.web_nor_erase();
           restoreSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), m.sectors);
           ex.web_master(m.master ?? 700);
+          ex.web_subway_seed(m.visualSeed >>> 0);
           ex.web_boot();
           if (m.disposable && m.featuredSong) this.loadSnapshot(ex, m.featuredSong, true);
           this.ex = ex;
@@ -147,7 +148,7 @@ if (typeof registerProcessor === "function") {
         this.port.postMessage({type:"flyer-result",id:m.id,action:m.action,ok:ex.web_bgirl_flyer(m.action)===0});
       }
       else if (m.type === "crew-info") {
-        this.port.postMessage({type:"crew-info",values:Array.from({length:26},(_,i)=>ex.web_bgirl_crew_info(i))});
+        this.port.postMessage({type:"crew-info",values:Array.from({length:30},(_,i)=>ex.web_bgirl_crew_info(i))});
       }
       else if (m.type === "dance-info") {
         this.port.postMessage({type:"dance-info",values:Array.from({length:10},(_,i)=>ex.web_bgirl_dance_info(i))});

@@ -9,3 +9,6 @@ node export.mjs --check examples/signal.json examples/signal.h signal
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I. -Iexamples tests/native.c -o "$work/native"
 "$work/native"
 echo 'Generated table and native callbacks PASS'
+"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I. tests/project.c -o "$work/project"
+"$work/project" > "$work/project.txt"
+node tests/project.mjs "$work/project.txt"

@@ -42,4 +42,75 @@ static inline void cfa_draw_lines(const cfa_recipe *recipe, uint16_t width, uint
             line(context, x0 * max_x / 255, y0, x1 * max_x / 255, y1, color);
     }
 }
+/* Camera-space integer coordinates, positive Z forward. Units are caller
+ * defined; |x|, |y|, |z| <= 4096. Depth bounds are inclusive; widths, heights
+ * and pixel focal lengths are 1..256. Division rounds toward zero.
+ * A rejected segment does not modify out. Draw order belongs to the caller. */
+typedef struct { int32_t x, y, z; } ca_fm1_point3;
+typedef struct { int32_t x0, y0, x1, y1; } ca_fm1_pixels;
+typedef struct { int32_t near_z, far_z, w, h, cx, cy, fx, fy; } ca_fm1_camera;
+
+static inline int32_t ca_fm1_lerp(int32_t a, int32_t b, int32_t n, int32_t d)
+{
+    return a + (int32_t)((int64_t)(b - a) * n / d);
+}
+
+static inline unsigned ca_fm1_outcode(int32_t x, int32_t y, ca_fm1_camera c)
+{
+    return (x < 0 ? 1u : x >= c.w ? 2u : 0u) |
+           (y < 0 ? 4u : y >= c.h ? 8u : 0u);
+}
+
+static inline void ca_fm1_depth(ca_fm1_point3 *a, ca_fm1_point3 b, int32_t z)
+{
+    a->x = ca_fm1_lerp(a->x, b.x, z - a->z, b.z - a->z);
+    a->y = ca_fm1_lerp(a->y, b.y, z - a->z, b.z - a->z);
+    a->z = z;
+}
+
+static inline int ca_fm1_point_valid(ca_fm1_point3 a)
+{
+    return a.x >= -4096 && a.x <= 4096 && a.y >= -4096 && a.y <= 4096 &&
+           a.z >= -4096 && a.z <= 4096;
+}
+
+static inline int ca_fm1_project(ca_fm1_camera c, ca_fm1_point3 a,
+                                  ca_fm1_point3 b, ca_fm1_pixels *out)
+{
+    if (!out || c.near_z < 1 || c.far_z <= c.near_z || c.far_z > 4096 ||
+        c.w < 1 || c.w > 256 || c.h < 1 || c.h > 256 ||
+        c.cx < 0 || c.cx >= c.w || c.cy < 0 || c.cy >= c.h ||
+        c.fx < 1 || c.fx > 256 || c.fy < 1 || c.fy > 256 ||
+        !ca_fm1_point_valid(a) || !ca_fm1_point_valid(b))
+        return 0;
+    if ((a.z < c.near_z && b.z < c.near_z) || (a.z > c.far_z && b.z > c.far_z))
+        return 0;
+    if (a.z < c.near_z) ca_fm1_depth(&a, b, c.near_z);
+    if (b.z < c.near_z) ca_fm1_depth(&b, a, c.near_z);
+    if (a.z > c.far_z) ca_fm1_depth(&a, b, c.far_z);
+    if (b.z > c.far_z) ca_fm1_depth(&b, a, c.far_z);
+
+    int32_t x[2] = {c.cx + a.x * c.fx / a.z, c.cx + b.x * c.fx / b.z};
+    int32_t y[2] = {c.cy + a.y * c.fy / a.z, c.cy + b.y * c.fy / b.z};
+    for (unsigned pass = 0; pass < 8; pass++) {
+        unsigned left = ca_fm1_outcode(x[0], y[0], c);
+        unsigned right = ca_fm1_outcode(x[1], y[1], c);
+        if (!(left | right)) {
+            *out = (ca_fm1_pixels){x[0], y[0], x[1], y[1]};
+            return 1;
+        }
+        if (left & right) return 0;
+        unsigned i = left ? 0u : 1u, j = i ^ 1u, edge = left ? left : right;
+        if (edge & 12u) {
+            int32_t bound = edge & 4u ? 0 : c.h - 1;
+            x[i] = ca_fm1_lerp(x[i], x[j], bound - y[i], y[j] - y[i]);
+            y[i] = bound;
+        } else {
+            int32_t bound = edge & 1u ? 0 : c.w - 1;
+            y[i] = ca_fm1_lerp(y[i], y[j], bound - x[i], x[j] - x[i]);
+            x[i] = bound;
+        }
+    }
+    return 0;
+}
 #endif

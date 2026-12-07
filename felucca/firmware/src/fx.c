@@ -1254,6 +1254,7 @@ static void mix_block(int32_t *out, uint32_t n)
 #endif
     crew_publish(n);
     block_party_publish(song.playing);
+    subway_publish();
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);

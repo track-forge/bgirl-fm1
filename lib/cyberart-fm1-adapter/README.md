@@ -67,3 +67,17 @@ this directory, preserve its history/notices and use this same C header and
 ES module API from BGIRL. Keep any optional engine dependency outside the core;
 review distribution and packaging separately. No new repository or package
 is created here. Native checks are host-only, not FM-1 hardware fit evidence.
+
+### Optional camera-space segment primitive
+
+`ca_fm1_project` (C) and `projectSegment` (`project.mjs`) project one
+integer segment, clip against inclusive near/far planes, then clip to a
+pixel viewport. They do not extend the V1 recipe format or own a camera,
+scene graph, time source, draw order or renderer. Callers should submit
+far-to-near in a bounded loop and replay clipped lines for each band if
+needed. Coordinates are in −4096…4096, near depth is positive, the
+viewport is at most 256×256, and focal lengths are 1…256 pixels. Division
+rounds toward zero; native interpolation uses signed 64-bit intermediates
+and JS products remain exactly representable. Degenerate visible points
+are valid. Rejected or invalid segments emit nothing. Integer clipping
+rounds at the crossed edge and uses at most eight screen-plane passes.

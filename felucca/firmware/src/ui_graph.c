@@ -2354,6 +2354,7 @@ static void graph_song(void)
 }
 #include "ui_crew.c"
 #include "ui_block_party.c"
+#include "ui_subway.c"
 #include "ui_lab.c"
 #include "ui_cut_seq.c"
 #include "ui_cut_samples.c"
@@ -2508,6 +2509,7 @@ static void draw_graph(void)
         if(design_context()==DC_STAGE_MORE)stage_mixer();else draw_tracks();
         return;
     }
+    if (ui.home && ui_home_view == HV_SUBWAY) { draw_subway(); return; }
     if (ui.home && home_block_party()) { draw_block_party(); return; }
     if (ui.home && home_crew()) { draw_crew(); return; }
     if (ui.home && home_tracks()) {                  /* MENU > HOME TRACKS (1.3) */
