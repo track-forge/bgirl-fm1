@@ -83,3 +83,16 @@ result. No automatic export of arbitrary legacy art.
 | Searchable primitive catalog / CLI packaging | Related to CA-2 but broader. Shipped `Random`, `applyCueEasing`, geometry and runtime timing are verified APIs; no stable noise export or module license was established. CLI/dashboard status and private backlog dedup remain unverified. |
 | Internal BPM, section/DROP, USB handoff | BGIRL/#92 owns absolute authoritative musical telemetry, reconnect semantics and physical test. Not an engine bug. The full art journey is BGIRL/#101. |
 | Redistribution/provenance | Human rights/packaging review against the pinned license; not an implementation bug. Do not propose distributing a generic host based on this spike. |
+
+## #106: bounded perspective primitive
+
+The static V1 ±scroll line recipe does not carry depth or a clipped camera
+segment. The standalone adapter now offers one integer camera primitive with
+native/JS parity, not a V2 scene format. If other carts need native perspective,
+consider documenting this primitive boundary (inclusive depth limits, rounding,
+and caller-owned draw order) before proposing a new recipe encoding.
+
+No verifiable Tono repository, version or license was identified in the
+available checkout or pinned Cyberart distribution. No Tono code or art was
+used. The BGIRL station, train and stairs use original lines, simple perspective
+scaling, depth recycling and separate camera/carriage travel.

@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Live AudioWorklet, real panel and LCD canvas; the exact parent can also
+// run the timing pass with BGIRL_SUBWAY_PARENT=1.
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const parent = !!process.env.BGIRL_SUBWAY_PARENT;
+const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
+const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
+const distribution = samples => {
+  const a = [...samples].sort((x,y) => x-y);
+  return {n:a.length,p50:a[Math.floor(a.length*.5)],p95:a[Math.floor(a.length*.95)],
+    p99:a[Math.floor(a.length*.99)],max:a.at(-1)};
+};
+
+(async () => {
+  fs.mkdirSync(out,{recursive:true});
+  const browser = await chromium.launch({headless:true,args:['--no-sandbox'],
+    executablePath:process.env.CHROMIUM_PATH});
+  try {
+    const page = await browser.newPage({viewport:{width:1300,height:1000}});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => {
+      const AW = AudioWorkletNode;
+      window.AudioWorkletNode = class extends AW {
+        constructor(...args) {
+          super(...args);
+          window.testNode = this;
+          const send = this.port.postMessage.bind(this.port);
+          this.port.postMessage = (m,...rest) => {
+            if (m.type === 'load') m.visualSeed = 0x106;
+            return send(m,...rest);
+          };
+        }
+      };
+      const put = CanvasRenderingContext2D.prototype.putImageData;
+      window.paintTimes = [];
+      CanvasRenderingContext2D.prototype.putImageData = function (...args) {
+        if (this.canvas.id === 'screen' && window.paintTimes.length < 5000)
+          window.paintTimes.push(performance.now());
+        return put.apply(this,args);
+      };
+    });
+    const screen = page.locator('#screen');
+    const boot = async () => {
+      await page.locator('#go').click();
+      await page.waitForFunction(() => document.querySelector('#start').hidden && window.testNode);
+      await page.waitForTimeout(1300);
+    };
+    const info = () => page.evaluate(() => new Promise(resolve => {
+      const receive = e => {
+        if (e.data.type !== 'crew-info') return;
+        testNode.port.removeEventListener('message',receive);
+        resolve(e.data.values);
+      };
+      testNode.port.addEventListener('message',receive);
+      testNode.port.postMessage({type:'crew-info'});
+    }));
+    const tap = async (name,delay=90) => {
+      await page.getByRole('button',{name,exact:true}).click({delay});
+      await page.waitForTimeout(260);
+    };
+    const turn = async (name,n) => {
+      for (let i=0;i<Math.abs(n);i++) {
+        await page.getByRole('slider',{name,exact:true}).press(n>0?'ArrowUp':'ArrowDown');
+        await page.waitForTimeout(65);
+      }
+    };
+    const display = async (row,n) => {
+      await tap('HOME',900);
+      await turn('PRESETS',row-(await info())[9]);
+      await turn('KNOB 1',n);
+      await tap('HOME');
+    };
+    const capture = async name => {
+      const data = await screen.evaluate(c=>c.toDataURL());
+      fs.writeFileSync(`${out}/${name}.png`,Buffer.from(data.split(',')[1],'base64'));
+    };
+    const graph = (y,h) => screen.evaluate((c,[y,h]) => {
+      const data = c.getContext('2d').getImageData(0,y,240,h).data;
+      let hash = 2166136261;
+      for (let i=0;i<data.length;i+=4) {
+        hash = Math.imul(hash ^ (data[i]<<16 | data[i+1]<<8 | data[i+2]),16777619);
+      }
+      return hash;
+    },[y,h]);
+
+    await page.goto(url);
+    await boot();
+    assert.equal((await info())[0],3);
+    await display(7,parent?1:2);
+    assert.equal((await info())[0],parent?4:5);
+    await tap('ENV'); await tap('HOME');
+    for (const large of [0,1]) {
+      if (large) await display(2,1);
+      assert.equal((await info())[10],large);
+      for (const width of [1300,390]) {
+        await page.setViewportSize({width,height:width===390?844:1000});
+        const name = `${large?'large':'normal'}-${width}`;
+        await turn('ALGORITHM',1);
+        await turn('KNOB 1',1);
+        await tap('PLAY / STOP');
+        const started = await info();
+        assert.equal(started[6],1);
+        const [,y,h] = started.slice(27);
+        const milestones = [[0,'street'],[2.5,'descending'],[3.5,'descent-landing'],
+          [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
+          [12.5,'ascending'],[13.5,'ascent-landing'],[14.3,'street-return']];
+        await page.evaluate(() => { window.paintTimes = []; });
+        const deadline = Date.now()+(parent?28400:39000);
+        const moving = new Set(), captures = new Set();
+        let end = started;
+        while (Date.now()<deadline) {
+          end = await info();
+          assert.equal(end[6],1);
+          if (!parent) {
+            const phase = (end[26]&0x3fffff)/65536;
+            for (const [at,stage] of milestones) {
+              if (phase>=at && phase<at+.4 && !captures.has(stage)) {
+                await capture(`${name}-${stage}-${phase.toFixed(3)}`);
+                captures.add(stage);
+              }
+            }
+            moving.add(await graph(y,h));
+            if (phase>=14.7) break;
+          }
+          await page.waitForTimeout(110);
+        }
+        const times = await page.evaluate(() => window.paintTimes);
+        const intervals = times.slice(1).map((t,i)=>t-times[i]);
+        console.log(name,JSON.stringify({lcdFrames:times.length,interval:distribution(intervals),
+          subwayDraws:parent?null:end[27]-started[27],uniqueGraphs:moving.size}));
+        if (!parent) {
+          assert.equal(captures.size,milestones.length,JSON.stringify([...captures]));
+          assert.ok(moving.size>40);
+          assert.ok(end[27]-started[27]>200);
+        }
+        await tap('PLAY / STOP');
+        const stopped = await info();
+        assert.equal(stopped[6],0);
+        if (!parent) {
+          const frozen = await graph(y,h);
+          await page.waitForTimeout(400);
+          assert.equal((await info())[27],stopped[27]);
+          assert.equal(await graph(y,h),frozen);
+          await capture(name+'-stopped');
+          await page.screenshot({path:`${out}/${name}-panel.png`,fullPage:true});
+        }
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      }
+    }
+    await tap('HOME',900);
+    await tap('HOME');
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await boot();
+    assert.equal((await info())[0],parent?4:5);
+    if (!parent) {
+      // Select USB clock on the real HOME > MIXER > CLOCK page.
+      await tap('HOME'); await tap('HOME');
+      await turn('KNOB 3',1);
+      await tap('ENV'); await tap('HOME');
+      const midi = status => page.evaluate(status => testNode.port.postMessage({type:'midi',data:[status,0,0]}),status);
+      const pulses = () => page.evaluate(async () => {
+        for(let n=0;n<20;n++) {
+          testNode.port.postMessage({type:'midi',data:[0xf8,0,0]});
+          await new Promise(resolve=>setTimeout(resolve,22));
+        }
+      });
+      await midi(0xfa); await page.waitForTimeout(165);
+      const start = await info();
+      assert.equal(start[6],1);
+      assert.equal(start[26]&0x3fffff,0);
+      await pulses(); await page.waitForTimeout(130);
+      const first = await info();
+      assert.ok((first[26]&0x3fffff)>0);
+      await page.waitForTimeout(580);
+      const lost = await info();
+      assert.equal(lost[6],0);
+      const held = await graph(lost[28],lost[29]);
+      await capture('clock-loss');
+      await page.waitForTimeout(250);
+      assert.equal(await graph(lost[28],lost[29]),held);
+      assert.equal((await info())[27],lost[27]);
+      await midi(0xfb); await page.waitForTimeout(160);
+      const cont = await info();
+      assert.equal(cont[6],1);
+      assert.equal(cont[26]&0x3fffff,lost[26]&0x3fffff);
+      await pulses(); await page.waitForTimeout(125);
+      assert.ok(((await info())[26]&0x3fffff)>(cont[26]&0x3fffff));
+      await midi(0xfa); await page.waitForTimeout(160);
+      assert.equal((await info())[26]&0x3fffff,0);
+      console.log('Actual Chromium USB clock START/pulses/loss/freeze/CONTINUE/restart PASS');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Panel HOME selection, transport, layout, navigation and persisted reboot PASS');
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});

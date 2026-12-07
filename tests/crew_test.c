@@ -94,7 +94,7 @@ int main(int argc,char **argv) {
         for(uint32_t k=0;k<4000;k++) {song.sel=k%NTRK;web_render(128);fwrite(out_l,sizeof(float),128,stdout);fwrite(out_r,sizeof(float),128,stdout);fwrite(&rng_state,4,1,stdout);fwrite(&trk[1].arp_note,1,1,stdout);}
         return 0;
     }
-    assert(ui_home_view==HV_CREW && HV_SCOPE==0 && HV_TRACKS==1 && HV_LEVELS==2 && HV_CREW==3 && HV_BLOCK_PARTY==4);
+    assert(ui_home_view==HV_CREW && HV_SCOPE==0 && HV_TRACKS==1 && HV_LEVELS==2 && HV_CREW==3 && HV_BLOCK_PARTY==4 && HV_SUBWAY==5);
     static const uint8_t walk[22]={0,1,2,3,4,5,6,7,8,9,10,11,10,9,8,7,6,5,4,3,2,1};
     for(uint32_t phase=0;phase<256;phase++)assert(crew_pose(phase)==walk[phase*22u/256u]);
     assert(crew_pose(0)==0 && crew_pose(128)==11 && crew_pose(255)==1 && crew_pose(256)==0);

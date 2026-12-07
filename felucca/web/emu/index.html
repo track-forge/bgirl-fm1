@@ -871,7 +871,8 @@ async function switchOn() {
         }
       };
       latestSectors=loadFlash();
-      node.port.postMessage({ type: "load", wasm, sectors: latestSectors, master: masterValue }, [wasm]);
+      node.port.postMessage({ type: "load", wasm, sectors: latestSectors, master: masterValue,
+        visualSeed: crypto.getRandomValues(new Uint32Array(1))[0] }, [wasm]);
     });
     await ac.resume();
     // Restore the complete paired browser checkpoint, not destination slot rows.

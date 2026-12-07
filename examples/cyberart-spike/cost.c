@@ -28,7 +28,11 @@ static void probe(void (*run)(void))
 
 #define BGIRL_HOST_AUDIO_PROBE probe
 #define BGIRL_STAGE_COST_LIBRARY
+#ifdef BGIRL_SUBWAY_COMPARE
+#include <stage-full-cost.c>
+#else
 #include "../../tests/stage-full-cost.c"
+#endif
 #ifdef BGIRL_CYBERART_SPIKE
 #include "native.h"
 #endif
@@ -53,13 +57,19 @@ int main(int argc, char **argv)
     assert(argc == 4);
     int mode = atoi(argv[1]), large = atoi(argv[2]);
     assert(mode >= 0 && mode <= 2 && (large == 0 || large == 1));
+#ifndef BGIRL_SUBWAY_COMPARE
     phase_lifecycle();
+#endif
     web_nor_erase();
     web_boot();
     blocks(700);
     assert(!web_bgirl_six_project(0));
     ui.home = 1;
     ui_home_view = HV_BLOCK_PARTY;
+#if defined(BGIRL_SUBWAY_COMPARE) && !defined(BGIRL_SUBWAY_PARENT)
+    subway_seed = 0x106;
+    if (mode) ui_home_view = HV_SUBWAY;
+#endif
     ui_prefs = large ? PREF_LARGE : 0;
     blocks(200);
     seq_start();
@@ -72,12 +82,35 @@ int main(int argc, char **argv)
     uint32_t last_paint = fm1_ms;
     uint32_t last_word = UINT32_MAX;
     uint32_t captured = 0;
-#else
+#elif !defined(BGIRL_SUBWAY_COMPARE)
     assert(mode == 0);
+#endif
+#ifdef BGIRL_SUBWAY_COMPARE
+    uint32_t last_frame = fm1_ms;
+    uint32_t frames = 0;
 #endif
     measuring = 1;
     for (int i = 0; i < QUANTA; i++) {
+#ifdef BGIRL_SUBWAY_COMPARE
+        /* Schedule the identical web main-loop frame separately so it can
+         * be timed without including audio IRQ or file writes. */
+        web_last_frame = fm1_ms;
+#endif
         web_render(128);
+#ifdef BGIRL_SUBWAY_COMPARE
+        if (fm1_ms - last_frame >= 15u) {
+            last_frame += 15u;
+            uint64_t start = nanos();
+            web_frame();
+            uint64_t duration = nanos() - start;
+            /* SCENE_CAP is intentionally shared with the spike sampler; take
+             * evenly spaced UI samples, including all scene families. */
+            if ((frames++ & 1u) == 0) {
+                assert(scene_count < SCENE_CAP);
+                scene_times[scene_count++] = duration;
+            }
+        }
+#endif
         assert(fwrite(out_l, sizeof(float), 128, pcm) == 128);
         assert(fwrite(out_r, sizeof(float), 128, pcm) == 128);
 #ifdef BGIRL_CYBERART_SPIKE
@@ -112,5 +145,14 @@ int main(int argc, char **argv)
            sizeof street_palette + sizeof street_segments, captured);
 #endif
     distribution("half-buffer IRQ", irq_times, irq_count);
+#ifdef BGIRL_SUBWAY_COMPARE
+    printf("web UI frames=%u blits=%u blit_pixels=%llu\n",frames,blits,(unsigned long long)pixels);
+#if !defined(BGIRL_SUBWAY_PARENT)
+    printf("subway paints=%u state+geometry=%zu\n",subway_graph.paints,
+           sizeof subway_graph + sizeof sw_geometry + sizeof subway_state + sizeof subway_seed);
+#endif
+    distribution("web UI frame", scene_times, scene_count);
+#else
     distribution("incremental scene paint", scene_times, scene_count);
+#endif
 }

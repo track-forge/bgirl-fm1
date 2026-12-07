@@ -213,6 +213,7 @@ static void fm1_main(void)
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
     fm1_adc_init();
+    subway_seed = fm1_ticks() ^ ((uint32_t)fm1_adc_read(FM1_ADC_BATT) << 16);
     panel_init();
     felucca_init();
     master_boot();

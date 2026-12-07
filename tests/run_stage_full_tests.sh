@@ -11,3 +11,10 @@ cc -O1 -w -ffp-contract=off -DFELUCCA_VERSION='"1.8.1"' \
  -o felucca/build/host/stage_full_render tests/stage-full-render.c -lm
 felucca/build/host/stage_full_render "$stage_out"
 python3 felucca/tests/ui_render.py "$stage_out"
+mkdir -p "$stage_out/subway/ppm"
+cc -O1 -w -ffp-contract=off -DFELUCCA_VERSION='"1.8.1"' \
+ -Ifelucca/firmware/hal -Ifelucca/firmware/bsp/chip \
+ -Ifelucca/firmware/bsp/boards/fm1 -Ifelucca/build/gen \
+ -Ifelucca/firmware/src -Ifelucca/tests \
+ -o felucca/build/host/subway_render tests/subway-render.c -lm
+felucca/build/host/subway_render "$stage_out/subway"

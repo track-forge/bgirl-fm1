@@ -6,6 +6,16 @@ enum { BP_PHASE_MASK = 1023u, BP_RUNNING = 1024u };
 static uint64_t block_party_phase;
 static uint32_t block_party_state;
 
+/* Subway: Q16 bars modulo 64, SHOW transport and settled audio cues. */
+enum {
+    SUB_PHASE_MASK = (1u << 22) - 1u, SUB_RUNNING = 1u << 22,
+    SUB_DROP = 1u << 23, SUB_SECTION = 1u << 24
+};
+/* Audio-owned Q32 entry phase; valid only while the chain runs. */
+static uint64_t subway_section_start;
+static uint32_t subway_state;
+static void subway_publish(void);
+
 static void block_party_publish(int running)
 {
     uint32_t phase = (uint32_t)(block_party_phase >> 28) & BP_PHASE_MASK;

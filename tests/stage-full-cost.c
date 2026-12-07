@@ -14,6 +14,12 @@ static void blocks(int n){for(int i=0;i<n;i++)web_render(128);}
 static void reset(void){pixels=blits=0;}
 static const char *const names[]={"SCOPE","TRACKS","LEVELS","MIXER","CLOCK","ARP","ARP 2","SCL","CHORD","ARP DANCE","CREW","BLOCK PARTY"};
 static void receipt(int page,int size,const char *scenario){printf("%s,%d,%s,%u,%llu\n",names[page],size,scenario,blits,(unsigned long long)pixels);}
+static uint32_t subway_clock_word(void)
+{
+ subway_publish();
+ return BG_SNAPSHOT_LOAD(&subway_state);
+}
+
 static void phase_lifecycle(void)
 {
  uint64_t phase;
@@ -30,25 +36,35 @@ static void phase_lifecycle(void)
 
  song.g[G_CLOCK]=1;events_block(32);
  midi_clock_transport(0xfa,fm1_ms);events_block(32);
- assert(song.playing && !block_party_phase);
+ assert(song.playing && !block_party_phase && subway_clock_word()==SUB_RUNNING);
  midi_clock_pulse(fm1_ms);
  fm1_ms+=22;midi_clock_pulse(fm1_ms);events_block(32);
  phase=block_party_phase;assert(phase==(UINT64_C(1)<<30)/24);
+ uint32_t accepted=(uint32_t)(phase>>16);
+ assert(subway_clock_word()==(SUB_RUNNING|accepted));
  events_block(32);assert(block_party_phase==phase);
  midi_clock_transport(0xfc,fm1_ms);events_block(32);
- assert(!song.playing && block_party_phase==phase);
+ assert(!song.playing && block_party_phase==phase && subway_clock_word()==accepted);
  midi_clock_transport(0xfb,fm1_ms);events_block(32);
  assert(song.playing && !chain.running && block_party_phase==phase);
  fm1_ms+=501;events_block(32);
- assert(!song.playing && block_party_phase==phase);
+ assert(!song.playing && block_party_phase==phase && subway_clock_word()==accepted);
+ midi_clock_transport(0xfb,fm1_ms);events_block(32);
+ assert(subway_clock_word()==(SUB_RUNNING|accepted));
+ midi_clock_pulse(fm1_ms);
+ fm1_ms+=22;midi_clock_pulse(fm1_ms);events_block(32);
+ assert((subway_clock_word()&SUB_PHASE_MASK)>accepted);
+ midi_clock_transport(0xfa,fm1_ms);events_block(32);
+ assert(subway_clock_word()==SUB_RUNNING);
  song.g[G_CLOCK]=0;events_block(32);
+ block_party_phase=phase;events_block(32);
  song.rec=1;cin_bars=1;transport_req=1;events_block(32);
  assert(seq_counting() && !song.playing && block_party_phase==phase);
  for(int q=0;q<20000 && !song.playing;q++)events_block(32);
  assert(song.playing && !seq_counting() && block_party_phase<phase);
  project_capture(&proj_scratch);
  assert(!project_restore_runtime(&proj_scratch));
- assert(!song.playing && !block_party_phase && !BG_SNAPSHOT_LOAD(&block_party_state));
+ assert(!song.playing && !block_party_phase && !BG_SNAPSHOT_LOAD(&block_party_state) && !BG_SNAPSHOT_LOAD(&subway_state));
  chain.config.count=2;
  chain.config.row[0]=(chain_row_t){{CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT},2};
  chain.config.row[1]=chain.config.row[0];
@@ -57,7 +73,10 @@ static void phase_lifecycle(void)
   events_block(32);
   if(song.playing)phase+=(UINT64_C(32)<<30)/beat_samples();
   assert(block_party_phase==phase);
-  if(q==100)chain_queue_turn(1);
+  if(q==100){
+   assert(subway_clock_word()&SUB_SECTION);
+   chain_queue_turn(1);
+  }
  }
  assert(!song.playing && !chain.running && phase);
  puts("count-in, project replacement, silent-loop queued jump and terminal STOP phase PASS");
