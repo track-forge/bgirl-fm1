@@ -66,7 +66,7 @@ int main(int argc, char **argv)
     assert(!web_bgirl_six_project(0));
     ui.home = 1;
     ui_home_view = HV_BLOCK_PARTY;
-#if defined(BGIRL_SUBWAY_COMPARE) && !defined(BGIRL_SUBWAY_PARENT)
+#ifdef BGIRL_SUBWAY_COMPARE
     subway_seed = 0x106;
     if (mode) ui_home_view = HV_SUBWAY;
 #endif
@@ -147,10 +147,8 @@ int main(int argc, char **argv)
     distribution("half-buffer IRQ", irq_times, irq_count);
 #ifdef BGIRL_SUBWAY_COMPARE
     printf("web UI frames=%u blits=%u blit_pixels=%llu\n",frames,blits,(unsigned long long)pixels);
-#if !defined(BGIRL_SUBWAY_PARENT)
     printf("subway paints=%u state+geometry=%zu\n",subway_graph.paints,
            sizeof subway_graph + sizeof sw_geometry + sizeof subway_state + sizeof subway_seed);
-#endif
     distribution("web UI frame", scene_times, scene_count);
 #else
     distribution("incremental scene paint", scene_times, scene_count);

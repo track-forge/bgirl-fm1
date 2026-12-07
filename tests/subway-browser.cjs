@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Live AudioWorklet, real panel and LCD canvas; the exact parent can also
-// run the timing pass with BGIRL_SUBWAY_PARENT=1.
+// Live AudioWorklet, real panel and unscaled LCD canvas, also used on PR #107.
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const parent = !!process.env.BGIRL_SUBWAY_PARENT;
+const seed = Number(process.env.BGIRL_VISUAL_SEED || 0x106);
 const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
 const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
 const distribution = samples => {
@@ -21,7 +20,7 @@ const distribution = samples => {
     const page = await browser.newPage({viewport:{width:1300,height:1000}});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => {
+    await page.addInitScript(seed => {
       const AW = AudioWorkletNode;
       window.AudioWorkletNode = class extends AW {
         constructor(...args) {
@@ -29,7 +28,7 @@ const distribution = samples => {
           window.testNode = this;
           const send = this.port.postMessage.bind(this.port);
           this.port.postMessage = (m,...rest) => {
-            if (m.type === 'load') m.visualSeed = 0x106;
+            if (m.type === 'load') m.visualSeed = seed;
             return send(m,...rest);
           };
         }
@@ -41,7 +40,7 @@ const distribution = samples => {
           window.paintTimes.push(performance.now());
         return put.apply(this,args);
       };
-    });
+    },seed);
     const screen = page.locator('#screen');
     const boot = async () => {
       await page.locator('#go').click();
@@ -73,8 +72,15 @@ const distribution = samples => {
       await turn('KNOB 1',n);
       await tap('HOME');
     };
-    const capture = async name => {
-      const data = await screen.evaluate(c=>c.toDataURL());
+    const capture = async (name,crop) => {
+      const data = await screen.evaluate((c,crop) => {
+        if (!crop) return c.toDataURL();
+        const [y,h] = crop;
+        const lcd = document.createElement('canvas');
+        lcd.width = 240; lcd.height = h;
+        lcd.getContext('2d').drawImage(c,0,y,240,h,0,0,240,h);
+        return lcd.toDataURL();
+      },crop);
       fs.writeFileSync(`${out}/${name}.png`,Buffer.from(data.split(',')[1],'base64'));
     };
     const graph = (y,h) => screen.evaluate((c,[y,h]) => {
@@ -89,8 +95,8 @@ const distribution = samples => {
     await page.goto(url);
     await boot();
     assert.equal((await info())[0],3);
-    await display(7,parent?1:2);
-    assert.equal((await info())[0],parent?4:5);
+    await display(7,2);
+    assert.equal((await info())[0],5);
     await tap('ENV'); await tap('HOME');
     for (const large of [0,1]) {
       if (large) await display(2,1);
@@ -108,14 +114,20 @@ const distribution = samples => {
           [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
           [12.5,'ascending'],[13.5,'ascent-landing'],[14.3,'street-return']];
         await page.evaluate(() => { window.paintTimes = []; });
-        const deadline = Date.now()+(parent?28400:39000);
+        const deadline = Date.now()+(39000);
         const moving = new Set(), captures = new Set();
+        const series = [];
+        const firstTime = Date.now();
         let end = started;
         while (Date.now()<deadline) {
           end = await info();
           assert.equal(end[6],1);
-          if (!parent) {
+          {
             const phase = (end[26]&0x3fffff)/65536;
+            const frame = `${name}-frames/${String(series.length).padStart(3,'0')}.png`;
+            fs.mkdirSync(`${out}/${name}-frames`,{recursive:true});
+            await capture(frame.slice(0,-4),[y,h]);
+            series.push({frame,phase,ms:Date.now()-firstTime,paint:end[27]});
             for (const [at,stage] of milestones) {
               if (phase>=at && phase<at+.4 && !captures.has(stage)) {
                 await capture(`${name}-${stage}-${phase.toFixed(3)}`);
@@ -130,8 +142,9 @@ const distribution = samples => {
         const times = await page.evaluate(() => window.paintTimes);
         const intervals = times.slice(1).map((t,i)=>t-times[i]);
         console.log(name,JSON.stringify({lcdFrames:times.length,interval:distribution(intervals),
-          subwayDraws:parent?null:end[27]-started[27],uniqueGraphs:moving.size}));
-        if (!parent) {
+          subwayDraws:end[27]-started[27],uniqueGraphs:moving.size}));
+        fs.writeFileSync(`${out}/${name}-frames.json`,JSON.stringify({seed,width:240,height:h,series}));
+        {
           assert.equal(captures.size,milestones.length,JSON.stringify([...captures]));
           assert.ok(moving.size>40);
           assert.ok(end[27]-started[27]>200);
@@ -139,7 +152,7 @@ const distribution = samples => {
         await tap('PLAY / STOP');
         const stopped = await info();
         assert.equal(stopped[6],0);
-        if (!parent) {
+        {
           const frozen = await graph(y,h);
           await page.waitForTimeout(400);
           assert.equal((await info())[27],stopped[27]);
@@ -155,8 +168,8 @@ const distribution = samples => {
     await page.waitForTimeout(1200);
     await page.reload();
     await boot();
-    assert.equal((await info())[0],parent?4:5);
-    if (!parent) {
+    assert.equal((await info())[0],5);
+    {
       // Select USB clock on the real HOME > MIXER > CLOCK page.
       await tap('HOME'); await tap('HOME');
       await turn('KNOB 3',1);
