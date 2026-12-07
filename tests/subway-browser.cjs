@@ -108,7 +108,7 @@ const distribution = samples => {
           [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
           [12.5,'ascending'],[13.5,'ascent-landing'],[14.3,'street-return']];
         await page.evaluate(() => { window.paintTimes = []; });
-        const deadline = Date.now()+39000;
+        const deadline = Date.now()+(parent?28400:39000);
         const moving = new Set(), captures = new Set();
         let end = started;
         while (Date.now()<deadline) {
@@ -156,6 +156,43 @@ const distribution = samples => {
     await page.reload();
     await boot();
     assert.equal((await info())[0],parent?4:5);
+    if (!parent) {
+      // Select USB clock on the real HOME > MIXER > CLOCK page.
+      await tap('HOME'); await tap('HOME');
+      await turn('KNOB 3',1);
+      await tap('ENV'); await tap('HOME');
+      const midi = status => page.evaluate(status => testNode.port.postMessage({type:'midi',data:[status,0,0]}),status);
+      const pulses = () => page.evaluate(async () => {
+        for(let n=0;n<20;n++) {
+          testNode.port.postMessage({type:'midi',data:[0xf8,0,0]});
+          await new Promise(resolve=>setTimeout(resolve,22));
+        }
+      });
+      await midi(0xfa); await page.waitForTimeout(165);
+      const start = await info();
+      assert.equal(start[6],1);
+      assert.equal(start[26]&0x3fffff,0);
+      await pulses(); await page.waitForTimeout(130);
+      const first = await info();
+      assert.ok((first[26]&0x3fffff)>0);
+      await page.waitForTimeout(580);
+      const lost = await info();
+      assert.equal(lost[6],0);
+      const held = await graph(lost[28],lost[29]);
+      await capture('clock-loss');
+      await page.waitForTimeout(250);
+      assert.equal(await graph(lost[28],lost[29]),held);
+      assert.equal((await info())[27],lost[27]);
+      await midi(0xfb); await page.waitForTimeout(160);
+      const cont = await info();
+      assert.equal(cont[6],1);
+      assert.equal(cont[26]&0x3fffff,lost[26]&0x3fffff);
+      await pulses(); await page.waitForTimeout(125);
+      assert.ok(((await info())[26]&0x3fffff)>(cont[26]&0x3fffff));
+      await midi(0xfa); await page.waitForTimeout(160);
+      assert.equal((await info())[26]&0x3fffff,0);
+      console.log('Actual Chromium USB clock START/pulses/loss/freeze/CONTINUE/restart PASS');
+    }
     assert.deepEqual(errors,[]);
     console.log('Panel HOME selection, transport, layout, navigation and persisted reboot PASS');
   } finally { await browser.close(); }
