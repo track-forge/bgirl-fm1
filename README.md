@@ -439,10 +439,22 @@ Choose **MENU → DISPLAY → HOME → SUBWAY**. Play to travel from street leve
 past scrolling storefronts and stoops, down to a tiled platform with passing
 train cars, then back up to street level. Near lamps and posts pass faster
 than the facades and skyline. The existing SUBWAY HOME selection stays saved.
-The two stair trips show the direction and destination; the 16-bar route
-starts again with the transport. Stop holds the view. External clock follows
-the sequencer's bounded between-pulse interpolation and stops on clock loss;
-a MIDI Continue keeps the position, and a fresh Start resets it.
+The scene uses 240×220 LCD pixels in both NORMAL and LARGE. The remaining
+20 rows show transport, the selected track, its current 16-step bank and
+the in-bank playhead. The sign shows the route direction and destination.
+
+Turn **K1** left to slow scenery or right to speed it up:
+**1/4** (half speed), **1/8** (default), **1/16** (double speed).
+Additional detents at an endpoint do nothing. K2–K4 do not edit the
+sound here; use the ordinary sound pages to edit it. The small
+`SPEED` panel hides one second after the last effective change and
+clears immediately when leaving the scene, including for menus and layers.
+The choice lasts for the current session, not in settings or projects.
+
+The camera travels only as the sequencer advances. Stop and clock loss hold
+the view; Continue, a fresh Start, and returning from another page resume
+from that view without jumping or catching up. Beat, DROP and section cues
+still follow the music at every scenery rate.
 
 The browser chooses a visual seed at emulator boot. The seed survives menu
 and project changes within that session and does not affect the music. The

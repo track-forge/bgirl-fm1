@@ -16,6 +16,11 @@ static uint32_t readout_hash(void)
 
 static uint32_t subway_frame(uint32_t phase, uint32_t seed)
 {
+#if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+    /* Absolute waypoint captures intentionally start fresh; travel is
+     * exercised independently with consecutive snapshots below. */
+    subway_ui.initialized = 0;
+#endif
     subway_seed = seed;
     block_party_phase = (uint64_t)phase << 16;
     subway_publish();
@@ -52,7 +57,7 @@ static void advance_song_to(uint32_t phase)
     subway_publish();
 }
 
-static void check_section_accent(void)
+static void check_section_accent(const char *out, int large)
 {
     chain.config.count = 2;
     chain.config.row[0] = (chain_row_t){
@@ -85,13 +90,185 @@ static void check_section_accent(void)
     assert((word & (SUB_SECTION | SUB_DROP)) == SUB_SECTION);
     draw(S_ENV);
     uint32_t accented = graph_hash();
+    write_ppm(out,"SUBWAY",large?"large-section":"normal-section");
     BG_SNAPSHOT_STORE(&subway_state, word & ~SUB_SECTION);
     draw(S_ENV);
-    assert(graph_hash() != accented); /* Same camera, different lighting. */
+    uint32_t plain = graph_hash();
+    assert(plain != accented); /* Same camera, different lighting. */
+#if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+    BG_SNAPSHOT_STORE(&subway_state, (word & ~SUB_SECTION) | SUB_DROP);
+    draw(S_ENV);
+    assert(graph_hash() != plain);
+#endif
     advance_song_to(2*65536 + 25000);
     assert(chain.row == 1 && !(BG_SNAPSHOT_LOAD(&subway_state) & SUB_SECTION));
+#if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+    assert(chain_drop_turn(1));
+    advance_song_to(3*65536 + 1000);
+    assert(BG_SNAPSHOT_LOAD(&subway_state) & SUB_DROP);
+    draw(S_ENV);
+    write_ppm(out,"SUBWAY",large?"large-drop":"normal-drop");
+#endif
     seq_stop();
 }
+
+#if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+static void clock_and_travel(void)
+{
+    for (unsigned rate = 0; rate <= 2; rate++) {
+        subway_ui.rate = rate;
+        subway_ui.active = subway_ui.initialized = 0;
+        uint32_t base = SUB_PHASE_MASK - 34u;
+        uint32_t epoch = 1u << 25;
+        subway_observe(epoch | SUB_RUNNING | base);
+        uint32_t start = subway_ui.distance;
+        for (unsigned i = 1; i <= 101; i++)
+            subway_observe(epoch | SUB_RUNNING | ((base + i) & SUB_PHASE_MASK));
+        uint32_t dense = subway_ui.distance;
+        assert(dense == ((start + (101u << rate)) & SW_DISTANCE_MASK));
+        subway_ui.active = subway_ui.initialized = 0;
+        subway_observe(epoch | SUB_RUNNING | base);
+        subway_observe(epoch | ((base + 101u) & SUB_PHASE_MASK)); /* terminal partial */
+        assert(subway_ui.distance == dense);
+        subway_observe((2u << 25) | SUB_RUNNING | 19u);
+        assert(subway_ui.distance == dense); /* restart at nonzero phase */
+        subway_hide();
+        subway_observe((2u << 25) | SUB_RUNNING | 10119u);
+        assert(subway_ui.distance == dense); /* no hidden catch-up */
+    }
+
+    song.g[G_CLOCK] = 1;
+    events_block(32);
+    midi_clock_transport(0xfa,fm1_ms); events_block(32); subway_publish();
+    subway_ui.active = subway_ui.initialized = 0;
+    ui_draw();
+    uint32_t distance = subway_ui.distance;
+    midi_clock_pulse(fm1_ms);
+    fm1_ms += 22; midi_clock_pulse(fm1_ms); events_block(32); subway_publish();
+    ui_draw();
+    assert(subway_ui.distance > distance);
+    distance = subway_ui.distance;
+    fm1_ms += 501; events_block(32); subway_publish();
+    ui_draw();
+    assert(!song.playing && subway_ui.distance == distance);
+    midi_clock_transport(0xfb,fm1_ms); events_block(32); subway_publish(); ui_draw();
+    assert(song.playing && subway_ui.distance == distance);
+    midi_clock_pulse(fm1_ms);
+    fm1_ms += 22; midi_clock_pulse(fm1_ms); events_block(32); subway_publish(); ui_draw();
+    assert(subway_ui.distance > distance);
+    song.g[G_CLOCK] = 0;
+    events_block(32); subway_publish();
+}
+
+static void check_panel(const char *out, int large)
+{
+    stage_setup(0); pal(UI_STUDIO_INDEX);
+    ui_home_view = HV_SUBWAY;
+    ui_prefs = large ? PREF_LARGE : 0;
+    song.playing = 0;
+    subway_seed = 0x106;
+    subway_ui.rate = 1;
+    subway_ui.overlay = subway_ui.active = subway_ui.initialized = 0;
+    subway_publish();
+    draw(S_ENV);
+    assert(graph_y() == 0 && graph_h() == 220);
+    assert(swap16(host_screen[220*240+239]) == T_TEXT);
+    static uint16_t before[240*240];
+    memcpy(before,host_screen,sizeof before);
+    uint32_t bpm = song.g[G_BPM];
+    uint32_t musical = stage_state();
+    proj_kept_now();
+    ui.ml.on = 1;
+    uint32_t learn = fnv(0,&ui.ml,sizeof ui.ml);
+    for (uint32_t k = 1; k < 4; k++) turn(EN_K1+k,4);
+    assert(subway_ui.rate == 1 && !subway_ui.overlay);
+    turn(EN_K1,INT32_MAX >> 2);
+    assert(subway_ui.rate == 2 && subway_ui.overlay);
+    assert(memcmp(before,host_screen,sizeof before));
+    assert(readout_hash() == fnv(2166136261u,before+220*240,20*240*sizeof(uint16_t)));
+    write_ppm(out,"SUBWAY",large?"large-speed":"normal-speed");
+    uint32_t changed = subway_ui.changed_ms;
+    turn(EN_K1,1);
+    assert(subway_ui.changed_ms == changed);
+    fm1_ms = changed + 999; ui_draw(); assert(subway_ui.overlay);
+    fm1_ms++; ui_draw();
+    assert(!subway_ui.overlay && !memcmp(before,host_screen,sizeof before));
+    write_ppm(out,"SUBWAY",large?"large-expired":"normal-expired");
+    assert(song.g[G_BPM] == bpm && stage_state() == musical && fnv(0,&ui.ml,sizeof ui.ml) == learn);
+    assert(!proj_changed());
+    ui.ml.on = 0;
+
+    fm1_ms = UINT32_MAX - 25;
+    turn(EN_K1,-1);
+    assert(subway_ui.rate == 1 && subway_ui.overlay);
+    turn(EN_K1,-1);
+    assert(subway_ui.rate == 0 && subway_ui.overlay);
+    fm1_ms = subway_ui.changed_ms + 999; ui_draw(); assert(subway_ui.overlay);
+    fm1_ms++; ui_draw(); assert(!subway_ui.overlay);
+    btn_down(B_LFO); frame();
+    turn(EN_K1,1); turn(EN_K2,1);
+    btn_up(B_LFO); frame();
+    assert(ui.home && subway_ui.rate == 0 && !subway_ui.overlay && !mom.n);
+    turn(EN_K1,1);
+    hold(B_HOME);
+    assert(ui.menu && !subway_ui.overlay);
+    btn_down(B_HOME); frame(); btn_up(B_HOME);
+    host_enc[panel.enc[EN_K1]] += panel.dir[EN_K1];
+    frame();
+    assert(!ui.menu && subway_home() && subway_ui.rate == 1 && !subway_ui.overlay);
+    turn(EN_K1,1);
+    press(B_ENV);
+    assert(!ui.home && !subway_ui.overlay);
+    press(B_HOME);
+    assert(subway_home() && !subway_ui.overlay && subway_ui.rate == 2);
+    assert(!memcmp(before,host_screen,sizeof before));
+
+    ui.confirm = CF_CLEAR_MOTION;
+    ui.force = 1;
+    frame();
+    turn(EN_K1,-1);
+    press(B_OCTDN);
+    assert(subway_home() && !subway_ui.overlay && subway_ui.rate == 2);
+
+    stop_transport();
+    menu_put(MI_SCROFF,1);
+    fm1_ms = scrn.idle + 6u * 60000u;
+    ui_draw();
+    assert(scrn.st == SCR_OFF);
+    turn(EN_K1,-1);
+    frames(400);
+    assert(scrn.st == SCR_ON && subway_ui.rate == 2 && !subway_ui.overlay);
+
+    TSEL->p[P_SLEN] = 32;
+    uint32_t no_bank_playhead = readout_hash();
+    song.playing = 1;
+    TSEL->seq_idx = 19;
+    ui_draw();
+    assert(readout_hash() != no_bank_playhead);
+    uint32_t offbank = readout_hash();
+    ui.bank = 1;
+    ui_draw();
+    assert(readout_hash() != offbank);
+    assert(swap16(host_screen[236*240+106]) == T_TEXT);
+    write_ppm(out,"SUBWAY",large?"large-playing-bank2":"normal-playing-bank2");
+    assert(rec_on(TSEL));
+    musical = stage_state();
+    turn(EN_K1,-1);
+    for (unsigned k = 1; k < 4; k++) turn(EN_K1+k,1);
+    assert(stage_state() == musical && subway_ui.overlay);
+    subway_ui.overlay = 0;
+    clock_and_travel();
+
+    ui_home_view = HV_SCOPE;
+    frame();
+    int16_t *value;
+    (void)home_param(0,&value);
+    int16_t original = *value;
+    turn(EN_K1,1);
+    if (*value == original) turn(EN_K1,-1);
+    assert(*value != original);
+}
+#endif
 
 int main(int argc, char **argv)
 {
@@ -119,6 +296,19 @@ int main(int argc, char **argv)
     assert((detail & 3) != (sw_detail(SW_STREET,0,4,0) & 3));
 #endif
     for (int large = 0; large < 2; large++) {
+#if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+        check_panel(argv[1],large);
+        subway_ui.rate = 1;
+#endif
+        const uint8_t other_views[] = {HV_SCOPE,HV_TRACKS,HV_LEVELS,HV_CREW,HV_BLOCK_PARTY};
+        for (unsigned i = 0; i < NELEM(other_views); i++) {
+            stage_setup(0); pal(UI_STUDIO_INDEX);
+            ui_home_view = other_views[i];
+            ui_prefs = large ? PREF_LARGE : 0;
+            draw(S_ENV);
+            printf("Untouched HOME %u large=%d hash=%08x\n",other_views[i],large,
+                   fnv(2166136261u,host_screen,sizeof host_screen));
+        }
         stage_setup(0); pal(UI_STUDIO_INDEX);
         ui_home_view = HV_SUBWAY;
         ui_prefs = large ? PREF_LARGE : 0;
@@ -200,7 +390,7 @@ int main(int argc, char **argv)
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
-        check_section_accent();
+        check_section_accent(argv[1],large);
     }
 #ifndef BGIRL_PARENT_SUBWAY
     printf("Geometry maxima: cells=%u band submissions (capture seed)=%u dropped=0\n",

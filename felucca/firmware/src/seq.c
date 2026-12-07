@@ -897,6 +897,7 @@ static void seq_start(void)
     uint32_t i;
     crew_phase=0;
     block_party_phase = 0;
+    subway_epoch = (subway_epoch + (1u << 25)) & SUB_EPOCH_MASK;
     midi_grid_reset();
     /* A MIDI START within SONG must keep the original working motion
      * baseline, not take a new one from the playing source. */
@@ -1405,7 +1406,7 @@ static int32_t click_beat_now(void)
 /* Called after audio work has settled. UI never reads the mutable chain. */
 static void subway_publish(void)
 {
-    uint32_t word = (uint32_t)(block_party_phase >> 16) & SUB_PHASE_MASK;
+    uint32_t word = ((uint32_t)(block_party_phase >> 16) & SUB_PHASE_MASK) | subway_epoch;
     if (song.playing) {
         word |= SUB_RUNNING;
         if (drop_active()) word |= SUB_DROP;

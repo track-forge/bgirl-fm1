@@ -88,6 +88,7 @@ int main(int argc, char **argv)
 #ifdef BGIRL_SUBWAY_COMPARE
     uint32_t last_frame = fm1_ms;
     uint32_t frames = 0;
+    int gestures = getenv("BGIRL_SUBWAY_GESTURES") != NULL;
 #endif
     measuring = 1;
     for (int i = 0; i < QUANTA; i++) {
@@ -100,6 +101,10 @@ int main(int argc, char **argv)
 #ifdef BGIRL_SUBWAY_COMPARE
         if (fm1_ms - last_frame >= 15u) {
             last_frame += 15u;
+            if (gestures && frames % 73u == 0) {
+                for (uint32_t k = EN_K1; k <= EN_K4; k++)
+                    web_enc(k, frames % 146u == 0 ? -4 : 4);
+            }
             uint64_t start = nanos();
             web_frame();
             uint64_t duration = nanos() - start;
@@ -148,7 +153,11 @@ int main(int argc, char **argv)
 #ifdef BGIRL_SUBWAY_COMPARE
     printf("web UI frames=%u blits=%u blit_pixels=%llu\n",frames,blits,(unsigned long long)pixels);
     printf("subway paints=%u state+geometry=%zu\n",subway_graph.paints,
-           sizeof subway_graph + sizeof sw_geometry + sizeof subway_state + sizeof subway_seed);
+           sizeof subway_graph + sizeof sw_geometry + sizeof subway_state + sizeof subway_seed
+#ifdef SUBWAY_VIEWPORT_COMPARE
+           + sizeof subway_ui + sizeof subway_epoch
+#endif
+           );
     distribution("web UI frame", scene_times, scene_count);
 #else
     distribution("incremental scene paint", scene_times, scene_count);

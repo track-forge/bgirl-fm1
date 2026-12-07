@@ -18,8 +18,49 @@ typedef struct { uint8_t x0, y0, x1, y1, ink; } sw_stroke;
 
 static uint32_t subway_seed;
 static struct {
-    uint32_t word, seed, variant, ms, frame, paints;
+    uint32_t word, seed, variant, ms, paints, notice;
 } subway_graph;
+static struct {
+    uint32_t last_word, distance, changed_ms;
+    uint8_t active, initialized, overlay;
+    uint8_t rate;
+} subway_ui = {.rate = 1};
+
+enum { SW_DISTANCE_MASK = (32u << 16) - 1, SW_OVERLAY_MS = 1000 };
+
+static void subway_observe(uint32_t word)
+{
+    if (!subway_ui.initialized) {
+        subway_ui.distance = (word & SUB_PHASE_MASK) * 2u & SW_DISTANCE_MASK;
+        subway_ui.initialized = 1;
+    } else if (subway_ui.active && (subway_ui.last_word & SUB_RUNNING) &&
+               !((word ^ subway_ui.last_word) & SUB_EPOCH_MASK)) {
+        /* Include any movement published with STOP. An epoch change is a
+         * reset, not a forward wrap; all distances are in half-Q16 units. */
+        uint32_t delta = (word - subway_ui.last_word) & SUB_PHASE_MASK;
+        subway_ui.distance = (subway_ui.distance + (delta << subway_ui.rate)) & SW_DISTANCE_MASK;
+    }
+    subway_ui.last_word = word;
+    subway_ui.active = 1;
+}
+
+static void subway_hide(void)
+{
+    if (subway_ui.active)
+        ui.force = 1;
+    subway_ui.active = subway_ui.overlay = 0;
+}
+
+static void subway_turn(int32_t detents)
+{
+    uint32_t rate = (uint32_t)clamp(subway_ui.rate + clamp(detents, -2, 2), 0, 2);
+    if (rate == subway_ui.rate)
+        return;
+    subway_observe(BG_SNAPSHOT_LOAD(&subway_state));
+    subway_ui.rate = (uint8_t)rate;
+    subway_ui.changed_ms = fm1_ms;
+    subway_ui.overlay = 1;
+}
 static struct {
     ca_fm1_camera camera;
     uint32_t count, attempted, clipped, dropped, cells, submissions;
@@ -355,10 +396,15 @@ static void draw_subway(void)
     uint32_t word = BG_SNAPSHOT_LOAD(&subway_state);
     uint32_t h = graph_h(), palette = palette_cur();
     uint32_t variant = h | palette << 8 | (uint32_t)ux.style << 16;
-    uint32_t previous_frame = subway_graph.frame;
-    subway_graph.frame = ui.frame;
-    int refresh = ui.force || !subway_graph.paints || ui.frame - previous_frame > 1u ||
-        variant != subway_graph.variant || subway_seed != subway_graph.seed;
+    if (subway_ui.overlay && fm1_ms - subway_ui.changed_ms >= SW_OVERLAY_MS)
+        subway_ui.overlay = 0;
+    variant |= (uint32_t)(subway_ui.overlay ? subway_ui.rate + 1u : 0u) << 20;
+    variant |= (uint32_t)!!(ui_prefs & PREF_LARGE) << 22;
+    uint32_t notice = ui.msg_t ? str_hash(1, ui.msg) : 0;
+    int refresh = ui.force || !subway_ui.active || !subway_graph.paints ||
+        variant != subway_graph.variant || subway_seed != subway_graph.seed ||
+        notice != subway_graph.notice;
+    subway_observe(word);
     int stop = !(word & SUB_RUNNING) && (subway_graph.word & SUB_RUNNING);
     if (!refresh && (word == subway_graph.word || (!stop && fm1_ms - subway_graph.ms < 67u)))
         return;
@@ -366,13 +412,14 @@ static void draw_subway(void)
     subway_graph.word = word;
     subway_graph.seed = subway_seed;
     subway_graph.variant = variant;
+    subway_graph.notice = notice;
     subway_graph.ms = fm1_ms;
     subway_graph.paints++;
-    uint32_t phase = word & ((16u << 16) - 1);
+    uint32_t phase = subway_ui.distance >> 1;
     sw_route route = sw_journey(phase);
     sw_scene(phase,h,route);
 
-    int beat = (phase & 16383u) < 2700u;
+    int beat = (word & 16383u) < 2700u;
     int section = word & SUB_SECTION;
     uint16_t ink[SW_INKS] = {T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF};
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
@@ -404,6 +451,15 @@ static void draw_subway(void)
         }
         cv_rect(4,4,85,18,T_BG);
         cv_text(6,5,&AF_C,sign,ink[SW_LIGHT]);
+        if (subway_ui.overlay) {
+            static const char *const rates[] = {"SPEED: 1/4", "SPEED: 1/8", "SPEED: 1/16"};
+            cv_rect(149,4,87,18,T_BG);
+            cv_text(153,5,&AF_C,rates[subway_ui.rate],T_TEXT);
+        }
+        if (ui.msg_t) {
+            cv_rect(4,24,232,19,T_BG);
+            cv_free_text(8,25,&AF_C,ui.msg + (ui.msg[0] == MSG_NOFILE[0]),T_TEXT,T_BG,224);
+        }
         cv_blit(0,graph_y());
     }
 }

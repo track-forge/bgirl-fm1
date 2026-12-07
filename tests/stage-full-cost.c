@@ -17,7 +17,7 @@ static void receipt(int page,int size,const char *scenario){printf("%s,%d,%s,%u,
 static uint32_t subway_clock_word(void)
 {
  subway_publish();
- return BG_SNAPSHOT_LOAD(&subway_state);
+ return BG_SNAPSHOT_LOAD(&subway_state)&(SUB_PHASE_MASK|SUB_RUNNING|SUB_SECTION|SUB_DROP);
 }
 
 static void phase_lifecycle(void)
@@ -64,7 +64,7 @@ static void phase_lifecycle(void)
  assert(song.playing && !seq_counting() && block_party_phase<phase);
  project_capture(&proj_scratch);
  assert(!project_restore_runtime(&proj_scratch));
- assert(!song.playing && !block_party_phase && !BG_SNAPSHOT_LOAD(&block_party_state) && !BG_SNAPSHOT_LOAD(&subway_state));
+ assert(!song.playing && !block_party_phase && !BG_SNAPSHOT_LOAD(&block_party_state) && !subway_clock_word());
  chain.config.count=2;
  chain.config.row[0]=(chain_row_t){{CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT,CHAIN_SILENT},2};
  chain.config.row[1]=chain.config.row[0];

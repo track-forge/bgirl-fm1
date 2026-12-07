@@ -890,6 +890,54 @@ static void sound_name(const track_t *t, char *b)
         str_cpy(b, e->presets[t->preset % e->npresets].name, 16);
 }
 
+/* One marker renderer for the ordinary footer and SUBWAY's compact bank. */
+static void draw_step_marker(const track_t *t, uint32_t i, int32_t x, int32_t w, int32_t y)
+{
+    uint32_t si = ui.bank * 16u + i;
+    if (si >= (uint32_t)t->p[P_SLEN])
+        return;
+    const step_t *st = &seq_steps(t)[si];
+    if (step_on(st))
+        cv_rrect(x,y+1,w,11,2,(st->flags & SF_ACCENT) ? T_ACCENT : T_THEME,T_BG);
+    else
+        cv_rrect(x,y+9,w,3,1,st->time == ST_TIE ? T_MID : T_RAISE,T_BG);
+    if (song.seq_mode && si == ui.cursor)
+        cv_rect(x,y+14,w,2,T_ACCENT);
+    else if (song.playing && si == t->seq_idx)
+        cv_rect(x,y+14,w,2,T_TEXT);
+}
+
+static void draw_subway_strip(void)
+{
+    static uint32_t signature, appearance;
+    const track_t *t = TSEL;
+    uint32_t len = (uint32_t)t->p[P_SLEN];
+    uint32_t playhead = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 255u;
+    uint32_t cursor = song.seq_mode ? ui.cursor : 255u;
+    uint32_t sig = steps_hash(t) + len * 16777619u + playhead * 97u + cursor * 3001u +
+        song.sel * 13131u + ui.bank * 4099u + song.playing * 7919u + song.rec * 997u;
+    uint32_t theme = palette_cur() | (uint32_t)ux.style << 8 | (ui_prefs & PREF_LARGE) << 12;
+    if (!ui.force && signature == sig && appearance == theme)
+        return;
+    signature = sig;
+    appearance = theme;
+    char label[] = "T1 B1/1";
+    label[1] += (char)song.sel;
+    label[4] += (char)ui.bank;
+    label[6] += (char)((len - 1u) / 16u);
+    cv_begin(240,SUBWAY_STRIP,T_BG);
+    cv_oy = 0;
+    cv_rect(0,0,240,1,T_TEXT);
+    cv_icon_mid(3,11,16,song.playing ? ICON_X_PLAY : ICON_X_STOP,
+                song.playing ? T_PLAY : T_TEXT,T_BG);
+    cv_text(22,5,&AF_C,label,T_TEXT);
+    if (song.rec)
+        cv_rect(68,8,4,4,song.rec & (1u << song.sel) ? T_REC : T_MID);
+    for (uint32_t i = 0; i < 16; i++)
+        draw_step_marker(t,i,76+(int32_t)i*10+(int32_t)(i/4),8,2);
+    cv_blit(0,SUBWAY_HEIGHT);
+}
+
 static void draw_foot(void)
 {
     char s[48], pn[16], ti[20], ln[24];
@@ -971,21 +1019,8 @@ static void draw_foot(void)
         uint32_t i;
         if ((ui.bank + 1u) * 16u <= (uint32_t)t->p[P_SLEN])
             GFX_HOOK_ALIGN(0, 0, 240, 0, AL_H | AL_CELLS | AL_N(16), "footer step bars centred");
-        for (i = 0; i < 16u; i++) {                   /* row 1: the cursor's bank, 16 bars in 4 groups */
-            uint32_t si = ui.bank * 16u + i;
-            int32_t sx = bar_x(i);                    /* (centred: x 12 .. 228) */
-            const step_t *st = &seq_steps(t)[si];
-            if (si >= (uint32_t)t->p[P_SLEN])
-                continue;
-            if (step_on(st))                          /* a note: a bar (accented: the accent) */
-                cv_rrect(sx, 1, 9, 11, 2, (st->flags & SF_ACCENT) ? T_ACCENT : T_THEME, T_BG);
-            else                                      /* empty: a stub (a tie: brighter) */
-                cv_rrect(sx, 9, 9, 3, 1, st->time == ST_TIE ? T_MID : T_RAISE, T_BG);
-            if (song.seq_mode && si == ui.cursor)
-                cv_rect(sx, 14, 9, 2, T_ACCENT);        /* the step edited */
-            else if (song.playing && si == t->seq_idx)
-                cv_rect(sx, 14, 9, 2, T_TEXT);          /* the step sounding */
-        }
+        for (i = 0; i < 16u; i++)
+            draw_step_marker(t, i, bar_x(i), 9, 0);
     }
     {   /* row 2: engine icon + name, sound, page title at the right with its icon before it (MIXER, PHRASES, SONG,
          * AUTOMATION); icons: their ink on the names' capitals */
@@ -1707,13 +1742,17 @@ static void ui_draw(void)
         counting = (uint8_t)seq_counting();
         ui.force = 1;
     }
-    if (!scr_frame())                                   /* MENU > SCREEN OFF: dark (or waking), nothing drawn */
+    if (!scr_frame()) {                                 /* MENU > SCREEN OFF: dark (or waking), nothing drawn */
+        subway_hide();
         return;
+    }
     ui_draw_page(counting);
     scr_shown();
 }
 static void ui_draw_page(uint32_t counting)
 {
+    int scenic = subway_home();
+    if (!scenic) subway_hide();
     if (ui.uboot) {
         draw_uboot();
         draw_head();
@@ -1764,17 +1803,22 @@ static void ui_draw_page(uint32_t counting)
         page_entered();
     }
     cursor_fix();
-    if (ui.force)
-        draw_frame();
-    felucca_dbg.stage = 3;
-    draw_head();
-    felucca_dbg.stage = 4;
-    uint32_t live = !ui.home && cur_page()->graph == GR_SONG ? BG_SNAPSHOT_LOAD(&chain_view) : 0u;
-    song_view = live & CHAIN_STATUS_MASK;
-    song_drop_view = (uint8_t)(live >> 24);
-    draw_columns();
-    felucca_dbg.stage = 5;
-    draw_graph();
+    if (scenic) {
+        draw_subway();
+        draw_subway_strip();
+    } else {
+        if (ui.force)
+            draw_frame();
+        felucca_dbg.stage = 3;
+        draw_head();
+        felucca_dbg.stage = 4;
+        uint32_t live = !ui.home && cur_page()->graph == GR_SONG ? BG_SNAPSHOT_LOAD(&chain_view) : 0u;
+        song_view = live & CHAIN_STATUS_MASK;
+        song_drop_view = (uint8_t)(live >> 24);
+        draw_columns();
+        felucca_dbg.stage = 5;
+        draw_graph();
+    }
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {     /* the second message (ui_notices) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
         ui.msg2[0] = 0;
@@ -1787,6 +1831,6 @@ static void ui_draw_page(uint32_t counting)
     if (ui.help_t)
         ui.help_t--;
     felucca_dbg.stage = 6;
-    draw_foot();
+    if (!scenic) draw_foot();
     ui.force = 0;
 }

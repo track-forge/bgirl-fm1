@@ -743,7 +743,8 @@ static int project_restore_runtime(const project_t *input)
     seq_stop();
     block_party_phase = 0;
     block_party_publish(0);
-    BG_SNAPSHOT_STORE(&subway_state, 0u);
+    subway_epoch = (subway_epoch + (1u << 25)) & SUB_EPOCH_MASK;
+    subway_publish();
     transport_req = 0;
     chain_config = p->chain;
     motion = p->motion;

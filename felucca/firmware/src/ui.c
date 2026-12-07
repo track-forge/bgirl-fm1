@@ -433,8 +433,14 @@ static uint32_t large_kind(void)
 }
 /* the geometry of the page shown: the cards' height, the panel's top and height */
 static uint32_t card_h(void) { if(design_context())return design_tall()?64u:CARD_H; return large_kind() == LK_TALL ? LG_CARD_H : CARD_H; }
-static uint32_t graph_y(void) { if(design_context())return 28u; return large_kind() == LK_TALL ? LG_Y_GRAPH : Y_GRAPH; }
-static uint32_t graph_h(void) { if(design_context())return design_tall()?102u:H_GRAPH; return large_kind() == LK_TALL ? LG_H_GRAPH : H_GRAPH; }
+enum { SUBWAY_HEIGHT = 220, SUBWAY_STRIP = 20 };
+static int subway_home(void)
+{
+    return ui.home && ui_home_view == HV_SUBWAY && !ui.menu && !ui.confirm &&
+        !ui.uboot && !ui.layer && !name_on() && !seq_counting();
+}
+static uint32_t graph_y(void) { if (subway_home()) return 0; if(design_context())return 28u; return large_kind() == LK_TALL ? LG_Y_GRAPH : Y_GRAPH; }
+static uint32_t graph_h(void) { if (subway_home()) return SUBWAY_HEIGHT; if(design_context())return design_tall()?102u:H_GRAPH; return large_kind() == LK_TALL ? LG_H_GRAPH : H_GRAPH; }
 static int large_face_has(const char *s)                /* every glyph of s in the sparse L face */
 {
     for (; *s; s++)
