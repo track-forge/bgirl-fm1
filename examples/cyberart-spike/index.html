@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Street Signal · local dual-target spike</title>
+<style>
+  body { background:#111b23; color:#fff3cf; font:16px system-ui; margin:1.5rem; }
+  main { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); }
+  iframe, canvas { display:block; border:0; width:100%; }
+  iframe { height:700px; background:#252d39; }
+  #scene { aspect-ratio:16/9; align-self:start; min-width:0; }
+  #scene > canvas { width:100% !important; height:auto !important; }
+</style>
+<h1>Street Signal</h1>
+<button id="reconnect">Reconnect BGIRL</button>
+<button id="mount">Remount art</button>
+<button id="destroy">Destroy art</button>
+<p id="status" role="status">Waiting for BGIRL</p>
+<main><div id="scene" aria-label="Street Signal projector art"></div><iframe title="BGIRL emulator"></iframe></main>
+<script type="module" src="./demo.mjs"></script>

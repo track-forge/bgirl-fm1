@@ -62,6 +62,7 @@ static void phase_lifecycle(void)
  assert(!song.playing && !chain.running && phase);
  puts("count-in, project replacement, silent-loop queued jump and terminal STOP phase PASS");
 }
+#ifndef BGIRL_STAGE_COST_LIBRARY
 int main(int argc,char **argv){
  assert(argc==3);int page=atoi(argv[1]),size=atoi(argv[2]);assert(page>=0&&page<12&&size>=0&&size<2);
  web_nor_erase();web_boot();blocks(700);song.sel=0;
@@ -91,3 +92,5 @@ int main(int argc,char **argv){
  if(page==11)phase_lifecycle();
  return 0;
 }
+
+#endif
