@@ -151,9 +151,13 @@ static void sw_platform(uint32_t phase, int y)
         uint32_t detail = sw_detail(SW_PLATFORM,bay.cell,4,0);
         int x = bay.x, seam = x+8+(detail & 15);
         sw_line(seam,y+9,seam,y+45,SW_MORTAR);
-        sw_line(x+43,y+36,x+43,y+63,SW_MORTAR);
+        if (detail & 1) sw_line(x+43,y+36,x+43,y+63,SW_MORTAR);
         int poster = x+21+(int)((detail>>5)&15);
-        sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
+        /* One poster per two bays keeps the train, posts and stair
+         * silhouette within the stroke budget even on a shared landing. */
+        uint32_t pair = sw_detail(SW_PLATFORM,bay.cell >> 1,2,83);
+        if ((bay.cell & 1) == (int)(pair & 1))
+            sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
         }
     /* A three-car consist, including a pause with an empty track. Only
      * car bodies intersecting the viewport are submitted. */

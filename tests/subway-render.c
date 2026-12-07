@@ -150,7 +150,7 @@ int main(int argc, char **argv)
             }
         }
 #ifndef BGIRL_PARENT_SUBWAY
-        for (unsigned seed = 0; seed < 256; seed++) {
+        for (unsigned seed = 0; seed < 1024; seed++) {
             subway_seed = seed;
             for (uint32_t phase = 0; phase < (16u<<16); phase += 1024) {
                 sw_scene(phase,graph_h(),sw_journey(phase));
