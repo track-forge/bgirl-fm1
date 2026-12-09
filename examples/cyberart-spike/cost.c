@@ -90,6 +90,11 @@ int main(int argc, char **argv)
     uint32_t frames = 0;
     int gestures = getenv("BGIRL_SUBWAY_GESTURES") != NULL;
 #endif
+#ifdef SUBWAY_LIGHTING_COMPARE
+    uint64_t transition_max = 0;
+    unsigned busy = 0, transitions = 0, heard = 0;
+    assert(NTRK == 6);
+#endif
     measuring = 1;
     for (int i = 0; i < QUANTA; i++) {
 #ifdef BGIRL_SUBWAY_COMPARE
@@ -98,6 +103,10 @@ int main(int argc, char **argv)
         web_last_frame = fm1_ms;
 #endif
         web_render(128);
+#ifdef SUBWAY_LIGHTING_COMPARE
+        for (unsigned t = 0; t < NTRK; t++)
+            if (web_bgirl_six_info(13,t)) heard |= 1u << t;
+#endif
 #ifdef BGIRL_SUBWAY_COMPARE
         if (fm1_ms - last_frame >= 15u) {
             last_frame += 15u;
@@ -105,15 +114,36 @@ int main(int argc, char **argv)
                 for (uint32_t k = EN_K1; k <= EN_K4; k++)
                     web_enc(k, frames % 146u == 0 ? -4 : 4);
             }
+#ifdef SUBWAY_LIGHTING_COMPARE
+            uint32_t paints_before = subway_graph.paints;
+            uint32_t blits_before = blits;
+#endif
             uint64_t start = nanos();
             web_frame();
             uint64_t duration = nanos() - start;
+#ifdef SUBWAY_LIGHTING_COMPARE
+            frames++;
+            if (mode ? subway_graph.paints != paints_before : blits != blits_before) {
+                busy++;
+                /* Discard the first eight busy paints in both revisions. */
+                if (busy > 8) {
+                    assert(scene_count < SCENE_CAP);
+                    scene_times[scene_count++] = duration;
+                    sw_route route = sw_journey(subway_ui.distance >> 1);
+                    if (mode && route.level != route.target) {
+                        transitions++;
+                        if (duration > transition_max) transition_max = duration;
+                    }
+                }
+            }
+#else
             /* SCENE_CAP is intentionally shared with the spike sampler; take
              * evenly spaced UI samples, including all scene families. */
             if ((frames++ & 1u) == 0) {
                 assert(scene_count < SCENE_CAP);
                 scene_times[scene_count++] = duration;
             }
+#endif
         }
 #endif
         assert(fwrite(out_l, sizeof(float), 128, pcm) == 128);
@@ -158,7 +188,18 @@ int main(int argc, char **argv)
            + sizeof subway_ui + sizeof subway_epoch
 #endif
            );
+#ifdef SUBWAY_LIGHTING_COMPARE
+    assert(heard == (1u << NTRK)-1 && scene_count > 30 && (!mode || transitions));
+    printf("active_tracks=%02x busy=%u transitions=%u transition_max=%llu ns\n",
+           heard,busy,transitions,(unsigned long long)transition_max);
+    distribution("busy UI paint",scene_times,scene_count);
+    printf("busy samples (ns):");
+    for (unsigned i = 0; i < scene_count; i++)
+        printf(" %llu",(unsigned long long)scene_times[i]);
+    putchar('\n');
+#else
     distribution("web UI frame", scene_times, scene_count);
+#endif
 #else
     distribution("incremental scene paint", scene_times, scene_count);
 #endif

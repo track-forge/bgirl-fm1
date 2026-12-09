@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#define BGIRL_SUBWAY_LIGHT_TEST
 #define BGIRL_STAGE_RENDER_MAIN stage_full_main
 #include "stage-full-render.c"
 
@@ -14,6 +15,28 @@ static uint32_t readout_hash(void)
     return fnv(hash,host_screen+end,(240*240-end)*sizeof(uint16_t));
 }
 
+static unsigned peak_lights, peak_visited, peak_blended, peak_rows, peak_band_visits;
+
+static void check_light_counts(void)
+{
+    unsigned lights = sw_lighting.count[0] + sw_lighting.count[1];
+    assert(sw_lighting.count[0] <= 3 && sw_lighting.count[1] <= 3);
+    if (lights > peak_lights) peak_lights = lights;
+}
+
+static void check_light_work(void)
+{
+    check_light_counts();
+    assert(sw_light_work.rows <= 6*CA_FM1_LIGHT_H &&
+           sw_light_work.visited <= 6*CA_FM1_LIGHT_W*CA_FM1_LIGHT_H);
+    assert(sw_light_work.blended <= sw_light_work.visited);
+    assert(sw_light_work.band_visits <= 12);
+    if (sw_light_work.rows > peak_rows) peak_rows = sw_light_work.rows;
+    if (sw_light_work.visited > peak_visited) peak_visited = sw_light_work.visited;
+    if (sw_light_work.blended > peak_blended) peak_blended = sw_light_work.blended;
+    if (sw_light_work.band_visits > peak_band_visits) peak_band_visits = sw_light_work.band_visits;
+}
+
 static uint32_t subway_frame(uint32_t phase, uint32_t seed)
 {
 #if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
@@ -25,6 +48,7 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
     block_party_phase = (uint64_t)phase << 16;
     subway_publish();
     draw(S_ENV);
+    check_light_work();
     assert(sw_geometry.count <= SW_CAP);
 #ifndef BGIRL_PARENT_SUBWAY
     if (sw_geometry.dropped)
@@ -41,6 +65,7 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
 static void check_geometry(uint32_t phase)
 {
     sw_scene(phase,graph_h(),sw_journey(phase));
+    check_light_counts();
     if (sw_geometry.dropped)
         fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
                 subway_seed,phase,sw_geometry.dropped,graph_h());
@@ -286,6 +311,101 @@ static void check_panel(const char *out, int large)
 }
 #endif
 
+static void check_light_pixels(int large)
+{
+    static uint16_t unlit[240*240];
+    static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
+                                     5u<<16, 7u<<16, 12u<<16, 13u<<16};
+    unsigned lit_pixels[2] = {0,0}, edge = 0, cross_band = 0;
+    unsigned palettes = 0, platform_strengths = 0;
+    for (unsigned palette = 0; palette < NPALETTES; palette++) {
+        stage_setup(0);
+        pal(palette);
+        ui_home_view = HV_SUBWAY;
+        ui_prefs = large ? PREF_LARGE : 0;
+        song.playing = 1;
+        subway_ui.rate = 1;
+        unsigned changed_under_theme = 0;
+        for (unsigned k = 0; k < NELEM(phases); k++) {
+            ui.force = 1;
+            sw_light_disabled = 1;
+            subway_frame(phases[k],0x106);
+            memcpy(unlit,host_screen,sizeof unlit);
+            uint32_t geometry = fnv(1,sw_geometry.stroke,sw_geometry.count*sizeof(sw_stroke));
+            ui.force = 1;
+            sw_light_disabled = 0;
+            subway_frame(phases[k],0x106);
+            assert(geometry == fnv(1,sw_geometry.stroke,sw_geometry.count*sizeof(sw_stroke)));
+            for (unsigned layer = 0; layer < 2; layer++) {
+                for (unsigned j = 0; j < sw_lighting.count[layer]; j++) {
+                    ca_fm1_light l = sw_lighting.light[layer][j];
+                    if (!layer) platform_strengths |= 1u << l.strength;
+                    edge |= l.x < 0 || l.x + l.w > 240;
+                    for (unsigned cut = CV_ROWS; cut < graph_h(); cut += CV_ROWS)
+                        cross_band |= l.y < (int)cut && l.y + l.h > (int)cut;
+                }
+            }
+            for (unsigned pass = 0; pass < 2; pass++) {
+                for (unsigned top = 0; top < graph_h(); top = cv_end) {
+                    cv_band(240,graph_h(),0,top);
+                    cv_oy = 0;
+                    /* Mask only geometry drawn AFTER this light layer. */
+                    for (unsigned j = sw_lighting.before[pass]; j < sw_geometry.count; j++) {
+                        sw_stroke s = sw_geometry.stroke[j];
+                        if ((s.y0 < top && s.y1 < top) || (s.y0 >= cv_end && s.y1 >= cv_end)) continue;
+                        if (s.ink & SW_FILL)
+                            cv_rect(s.x0,s.y0,s.x1-s.x0+1,s.y1-s.y0+1,0xffff);
+                        else
+                            cv_line(s.x0,s.y0,s.x1,s.y1,0xffff);
+                    }
+                    for (unsigned y = top; y < cv_end; y++) for (unsigned x = 0; x < 240; x++) {
+                        unsigned at = (y+graph_y())*240+x;
+                        int layer = -1;
+                        unsigned alpha = 0;
+                        uint16_t tint = 0;
+                        for (unsigned a = 0; a < 2; a++) {
+                            if (!a && y < sw_lighting.platform_top) continue;
+                            for (unsigned j = 0; j < sw_lighting.count[a]; j++) {
+                                ca_fm1_light light = sw_lighting.light[a][j];
+                                unsigned coverage = ca_fm1_light_alpha(light,x,y);
+                                if (!coverage) continue;
+                                assert(layer < 0); /* Neither adjacent bays nor levels overlap. */
+                                layer = a;
+                                alpha = coverage;
+                                tint = light.tint;
+                            }
+                        }
+                        if (layer != (int)pass && (layer >= 0 || pass)) continue;
+                        uint16_t expected = unlit[at];
+                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < 89 && y >= 4 && y < 22)) {
+                            if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
+                                tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
+                            uint16_t old = swap16(expected);
+                            unsigned inv = 15-alpha;
+                            unsigned r = ((old >> 11)*inv+(tint >> 11)*alpha+7)/15;
+                            unsigned g = (((old >> 5)&63)*inv+((tint >> 5)&63)*alpha+7)/15;
+                            unsigned b = ((old&31)*inv+(tint&31)*alpha+7)/15;
+                            expected = swap16((r << 11) | (g << 5) | b);
+                        }
+                        assert(host_screen[at] == expected);
+                        if (expected != unlit[at]) {
+                            lit_pixels[pass]++;
+                            changed_under_theme++;
+                        }
+                    }
+                }
+            }
+            unsigned below = (graph_y()+graph_h())*240;
+            assert(!memcmp(host_screen+below,unlit+below,sizeof unlit-below*sizeof unlit[0]));
+        }
+        palettes += changed_under_theme > 100;
+    }
+    assert(platform_strengths == ((1u << 2) | (1u << CA_FM1_LIGHT_ALPHA)));
+    assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1]);
+    printf("Light masks large=%d themes=%u platform=%u street=%u edge=%u cross_band=%u\n",
+           large,palettes,lit_pixels[0],lit_pixels[1],edge,cross_band);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -313,6 +433,7 @@ int main(int argc, char **argv)
 #endif
     for (int large = 0; large < 2; large++) {
 #if !defined(BGIRL_PARENT_VIEWPORT) && !defined(BGIRL_PARENT_SUBWAY)
+        check_light_pixels(large);
         check_panel(argv[1],large);
         subway_ui.rate = 1;
 #endif
@@ -412,6 +533,8 @@ int main(int argc, char **argv)
     printf("Geometry maxima: cells=%u band submissions (capture seed)=%u dropped=0\n",
            max_cells,max_submissions);
 #endif
+    printf("Light peak contributors=%u visited=%u blended=%u rows=%u band-visits=%u scratch=%zu\n",
+           peak_lights,peak_visited,peak_blended,peak_rows,peak_band_visits,sizeof sw_lighting);
     printf("Native RGB565 PASS requested=%u storage-cap=%u emitted=%u geometry=%zu state=%zu\n",
            max_attempts,SW_CAP,max_emitted,sizeof sw_geometry,sizeof subway_graph);
 }

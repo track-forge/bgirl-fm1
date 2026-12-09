@@ -67,6 +67,35 @@ static struct {
     sw_stroke stroke[SW_CAP];
 } sw_geometry;
 
+enum { SW_LIGHTS_PER_LEVEL = 3 };
+static struct {
+    ca_fm1_light light[2][SW_LIGHTS_PER_LEVEL];
+    uint8_t count[2], before[2];
+    uint8_t platform_top;
+} sw_lighting;
+_Static_assert(sizeof sw_lighting <= 72, "light descriptors and layer marks");
+
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+static struct {
+    unsigned visited, blended, rows, band_visits;
+} sw_light_work;
+static int sw_light_disabled;
+#endif
+
+static void sw_receive_light(unsigned layer, int x, int y, int w, int h,
+                             uint16_t tint, unsigned strength)
+{
+    x -= w / 2;
+    int top = layer ? 0 : sw_lighting.platform_top;
+    if (x+w <= 0 || x >= SW_WIDTH || y+h <= top || y >= sw_geometry.camera.h)
+        return;
+    /* A 128-pixel strip pitches each fixture by 31 pixels of jitter at
+     * most. Visible origins span less than 240+88+31 pixels, so at most
+     * three strips can contribute, including partial edge footprints. */
+    sw_lighting.light[layer][sw_lighting.count[layer]++] =
+        (ca_fm1_light){x,y,w,h,tint,strength};
+}
+
 static sw_route sw_journey(uint32_t phase)
 {
     phase &= (16u << 16) - 1;
@@ -101,11 +130,16 @@ static void sw_emit(int x, int y, int xx, int yy, uint8_t ink)
     sw_geometry.stroke[sw_geometry.count++] = (sw_stroke){x,y,xx,yy,ink};
 }
 
+static int sw_screen_y(int y)
+{
+    return y*sw_geometry.camera.h/100;
+}
+
 static void sw_line(int x, int y, int xx, int yy, uint8_t ink)
 {
     ca_fm1_pixels p;
-    if (!ca_fm1_project(sw_geometry.camera, (ca_fm1_point3){x,y*sw_geometry.camera.h/100,128},
-                       (ca_fm1_point3){xx,yy*sw_geometry.camera.h/100,128}, &p)) {
+    if (!ca_fm1_project(sw_geometry.camera, (ca_fm1_point3){x,sw_screen_y(y),128},
+                       (ca_fm1_point3){xx,sw_screen_y(yy),128}, &p)) {
         sw_geometry.attempted++;
         sw_geometry.clipped++;
         return;
@@ -193,6 +227,8 @@ static void sw_platform(uint32_t phase, int y)
         if ((bay.cell & 1) == (int)(pair & 1))
             sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
     }
+    sw_lighting.before[0] = sw_geometry.count;
+    sw_lighting.platform_top = y+6 > 0 ? sw_screen_y(y+6) : 0;
     /* A three-car consist, including a pause with an empty track. Only
      * car bodies intersecting the viewport are submitted. */
     int train = sw_train_x(phase);
@@ -219,9 +255,13 @@ static void sw_platform(uint32_t phase, int y)
         sw_geometry.cells++;
         sw_line(p.x,y+78,p.x-11,y+84,SW_RAIL);
     }
-    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
-        sw_geometry.cells++;
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH+CA_FM1_LIGHT_W/2-36; p.cell++, p.x += 128) {
         int x = p.x+34+(int)(sw_detail(SW_PLATFORM,p.cell,4,91)&31);
+        int dim = p.cell & 1;
+        sw_receive_light(0,x+2,sw_screen_y(y+11),dim ? 56 : CA_FM1_LIGHT_W,
+                         dim ? 56 : CA_FM1_LIGHT_H,0x77ff,dim ? 2 : CA_FM1_LIGHT_ALPHA);
+        if (p.x >= SW_WIDTH) break; /* Only the wash reaches in from that bay. */
+        sw_geometry.cells++;
         sw_fill(x,y+10,x+6,y+80,SW_SHADOW);
         sw_line(x,y+10,x,y+80,SW_STEEL);
         sw_line(x+6,y+13,x+6,y+80,SW_MORTAR);
@@ -324,8 +364,9 @@ static void sw_street_lamps(uint32_t phase, int y)
 {
     if (y >= 100 || y + 93 < 0) return;
     for (sw_strip p = sw_first(phase * SW_WALK >> 16,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
-        sw_geometry.cells++;
         int x = p.x+35+(int)(sw_detail(SW_STREET,p.cell,4,91)&31);
+        sw_receive_light(1,x+12,sw_screen_y(y+38),72,60,0xfe45,3);
+        sw_geometry.cells++;
         sw_line(x,y+79,x,y+40,SW_STEEL);
         sw_line(x,y+40,x+9,y+37,SW_STEEL);
         sw_line(x+9,y+38,x+15,y+38,SW_LIGHT);
@@ -369,6 +410,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_geometry.camera = (ca_fm1_camera){64,256,SW_WIDTH,h,0,0,128,128};
     sw_geometry.count = sw_geometry.attempted = sw_geometry.clipped = 0;
     sw_geometry.dropped = sw_geometry.cells = sw_geometry.submissions = 0;
+    sw_lighting.count[0] = sw_lighting.count[1] = 0;
     sw_street(phase,-eye);
     sw_platform(phase,SW_RISE-eye);
     /* Mandatory visible maxima: street 86 (9 skyline + 5*13 facades +
@@ -382,6 +424,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     _Static_assert(86 + 2*SW_STAIR_STROKES <= SW_CAP, "street seam budget");
     unsigned stairs = route.level == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
     sw_street_details(phase,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
+    sw_lighting.before[1] = sw_geometry.count;
     sw_street_lamps(phase,-eye);
     /* Fixed entrance bays in the same moving world, visible on approach
      * and departure, not spawned at the route state boundary. */
@@ -389,6 +432,82 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_stairs(120+12*SW_WALK-walk,SW_PLATFORM,SW_STREET,eye);
     sw_stairs(120+2*SW_WALK-walk+16*SW_WALK,SW_STREET,SW_PLATFORM,eye);
     sw_stairs(120+12*SW_WALK-walk-16*SW_WALK,SW_PLATFORM,SW_STREET,eye);
+}
+
+/* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum
+ * plus rounding is at most 952 per lane, so neither multiply nor the
+ * additions in the exact divide-by-15 can carry across channels. */
+static inline uint32_t sw_light_pack(uint16_t pixel)
+{
+    return ((uint32_t)(pixel & 0xf800) << 9) | ((uint32_t)(pixel & 0x07e0) << 5) |
+           (pixel & 0x001f);
+}
+
+static inline uint16_t sw_light_mix(uint16_t pixel, unsigned inv, uint32_t tint)
+{
+    const uint32_t lane = (1u << 20) | (1u << 10) | 1u;
+    uint32_t sum = sw_light_pack(pixel)*inv + tint + 8*lane;
+    /* Divide each lane by 15: (n+1), plus its high nibbles, then >>4.
+     * The added 8 above includes the +1 and the usual rounding bias 7. */
+    sum += (sum >> 4) & (63*lane);
+    sum += (sum >> 8) & (3*lane);
+    sum >>= 4;
+    return ((sum >> 9) & 0xf800) | ((sum >> 5) & 0x07e0) | (sum & 0x001f);
+}
+
+static inline void sw_light_span(int from, int to, uint16_t *row, uint32_t tint,
+                                 unsigned alpha)
+{
+    from = clamp(from,0,SW_WIDTH);
+    to = clamp(to,0,SW_WIDTH);
+    unsigned inv = 15-alpha;
+    tint *= alpha;
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+    sw_light_work.visited += to-from;
+    sw_light_work.blended += to-from;
+#endif
+    for (int x = from; x < to; x++)
+        row[x] = swap16(sw_light_mix(swap16(row[x]),inv,tint));
+}
+
+static void sw_light_band(unsigned layer, uint32_t palette)
+{
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+    if (sw_light_disabled) return;
+#endif
+    for (unsigned i = 0; i < sw_lighting.count[layer]; i++) {
+        const ca_fm1_light *light = &sw_lighting.light[layer][i];
+        int top = clamp(light->y,(int)cv_top,(int)cv_end);
+        int end = clamp(light->y+light->h,(int)cv_top,(int)cv_end);
+        if (!layer && top < sw_lighting.platform_top) top = sw_lighting.platform_top;
+        if (top >= end) continue;
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+        sw_light_work.band_visits++;
+#endif
+        uint16_t tint = light->tint;
+        if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
+            tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
+        uint32_t packed = sw_light_pack(tint);
+        for (int y = top; y < end; y++) {
+            unsigned row = y-light->y;
+            unsigned width = ca_fm1_light_width(*light,row);
+            if (!width) continue;
+            unsigned core = ca_fm1_light_core(*light,row);
+            int outer = (light->w-width+1)/2;
+            int middle = core >= 2 ? (light->w-(2*width+2)/3+1)/2 : outer;
+            int inner = core > 2 ? (light->w-(width+2)/3+1)/2 : middle;
+            int l = light->x, r = l+light->w;
+            uint16_t *pixels = cv_px+(y-cv_top)*SW_WIDTH;
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+            sw_light_work.rows++;
+#endif
+            sw_light_span(l+outer,l+middle,pixels,packed,1);
+            sw_light_span(l+middle,l+inner,pixels,packed,2);
+            sw_light_span(l+inner,r-inner,pixels,packed,core);
+            sw_light_span(r-inner,r-middle,pixels,packed,2);
+            sw_light_span(r-middle,r-outer,pixels,packed,1);
+        }
+    }
 }
 
 static void draw_subway(void)
@@ -437,10 +556,16 @@ static void draw_subway(void)
     const char *sign = route.level == route.target ?
         (route.level == SW_PLATFORM ? "-1 PLATFORM" : "0 STREET") :
         (route.target == SW_PLATFORM ? "0 > -1 DOWN" : "-1 > 0 UP");
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+    memset(&sw_light_work,0,sizeof sw_light_work);
+#endif
     for (uint32_t top = 0; top < h; top = cv_end) {
         cv_band(240,h,T_BG,top);
         cv_oy = 0;
-        for (uint32_t i = 0; i < sw_geometry.count; i++) {
+        for (uint32_t i = 0; i <= sw_geometry.count; i++) {
+            if (sw_lighting.count[0] && i == sw_lighting.before[0]) sw_light_band(0,palette);
+            if (sw_lighting.count[1] && i == sw_lighting.before[1]) sw_light_band(1,palette);
+            if (i == sw_geometry.count) break;
             sw_stroke s = sw_geometry.stroke[i];
             if ((s.y0 < top && s.y1 < top) || (s.y0 >= cv_end && s.y1 >= cv_end)) continue;
             sw_geometry.submissions++;

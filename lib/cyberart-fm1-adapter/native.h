@@ -3,6 +3,48 @@
 #define CYBERART_FM1_ADAPTER_NATIVE_H
 #include <stdint.h>
 
+/* Downward light from a fixture, in a half-open screen rectangle.
+ * Widen to two thirds of the height, then close into the floor. Three
+ * centered spans feather the sides; the last quarter also fades the core.
+ * Clipping and occlusion order belong to the consumer. */
+enum { CA_FM1_LIGHT_W = 88, CA_FM1_LIGHT_H = 72, CA_FM1_LIGHT_ALPHA = 4 };
+typedef struct {
+    int16_t x, y;
+    uint8_t w, h;
+    uint16_t tint; /* RGB565, host order */
+    uint8_t strength;
+} ca_fm1_light;
+
+static inline unsigned ca_fm1_light_width(ca_fm1_light light, int row)
+{
+    unsigned w = light.w, h = light.h;
+    if (w > CA_FM1_LIGHT_W || h > CA_FM1_LIGHT_H || (unsigned)row >= h)
+        return 0;
+    unsigned depth = 2*row + 1;
+    unsigned rise = 3*depth, fall = 6*(2*h - depth);
+    unsigned spread = rise < fall ? rise : fall;
+    return w * spread / (4*h);
+}
+
+static inline unsigned ca_fm1_light_core(ca_fm1_light light, unsigned row)
+{
+    unsigned cap = 4*row >= 3u*light.h ? 2 : CA_FM1_LIGHT_ALPHA;
+    return light.strength < cap ? light.strength : cap;
+}
+
+static inline unsigned ca_fm1_light_alpha(ca_fm1_light light, int x, int y)
+{
+    int row = y - light.y;
+    int dx = 2*(x - light.x) + 1 - light.w;
+    unsigned distance = dx < 0 ? -dx : dx;
+    unsigned width = ca_fm1_light_width(light,row);
+    if (distance >= width) return 0;
+    unsigned core = ca_fm1_light_core(light,row);
+    unsigned edge = 3*distance;
+    unsigned alpha = edge < width ? core : edge < 2*width ? 2 : 1;
+    return alpha < core ? alpha : core;
+}
+
 typedef struct {
     const uint16_t *palette;
     const uint8_t (*segments)[6];
