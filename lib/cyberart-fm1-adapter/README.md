@@ -81,3 +81,19 @@ rounds toward zero; native interpolation uses signed 64-bit intermediates
 and JS products remain exactly representable. Degenerate visible points
 are valid. Rejected or invalid segments emit nothing. Integer clipping
 rounds at the crossed edge and uses at most eight screen-plane passes.
+
+### Bounded screen-space lighting
+
+`ca_fm1_light` / `{x,y,w,h,tint,strength}` describe the same half-open
+pixel rectangle in native and JS, with signed origins, dimensions up to
+40×32, host-order RGB565 tint and a strength ceiling in fifteenths.
+`ca_fm1_light_alpha` and `lightAlpha` sample an ellipse at pixel centers
+using integer squared distances; the natural coverage steps are 0, 1, 2,
+3 and 5, capped by strength. An empty or out-of-range footprint emits no
+coverage. This is coverage parity, not byte-for-byte Canvas/RGB565 parity.
+
+Submit lights between the receiving scene art and its foreground occluders.
+`paintLight` draws non-overlapping runs on Canvas, clipped to the surface
+and optional vertical bounds. The SUBWAY native consumer clips the same
+ellipse to the existing RGB565 bands and composites directly into them;
+the adapter owns neither buffers nor world placement, theme, or layer order.

@@ -12,3 +12,6 @@ echo 'Generated table and native callbacks PASS'
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I. tests/project.c -o "$work/project"
 "$work/project" > "$work/project.txt"
 node tests/project.mjs "$work/project.txt"
+"${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I. tests/light.c -o "$work/light"
+"$work/light" > "$work/light.txt"
+node tests/light.mjs "$work/light.txt"

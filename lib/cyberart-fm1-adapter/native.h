@@ -3,6 +3,37 @@
 #define CYBERART_FM1_ADAPTER_NATIVE_H
 #include <stdint.h>
 
+/* Ellipse bounds are half-open screen pixels, sampled at pixel centers.
+ * Valid dimensions are 1..40 by 1..32; alpha is in fifteenths, at most 5.
+ * Clipping and layer/occlusion order belong to the consumer. */
+enum { CA_FM1_LIGHT_W = 40, CA_FM1_LIGHT_H = 32, CA_FM1_LIGHT_ALPHA = 5 };
+typedef struct {
+    int16_t x, y;
+    uint8_t w, h;
+    uint16_t tint; /* RGB565, host order */
+    uint8_t strength;
+} ca_fm1_light;
+
+static inline unsigned ca_fm1_light_step(unsigned distance, unsigned radius,
+                                         unsigned strength)
+{
+    unsigned step = distance >= radius ? 0 : distance * 4 >= radius * 3 ? 1 :
+                    distance * 2 >= radius ? 2 : distance * 4 >= radius ? 3 : 5;
+    return step < strength ? step : strength;
+}
+
+static inline unsigned ca_fm1_light_alpha(ca_fm1_light light, int x, int y)
+{
+    int dx = x - light.x, dy = y - light.y;
+    int w = light.w, h = light.h;
+    if (w > CA_FM1_LIGHT_W || h > CA_FM1_LIGHT_H ||
+        dx < 0 || dx >= w || dy < 0 || dy >= h)
+        return 0;
+    dx = (2*dx + 1 - w)*h;
+    dy = (2*dy + 1 - h)*w;
+    return ca_fm1_light_step(dx*dx + dy*dy, w*w*h*h, light.strength);
+}
+
 typedef struct {
     const uint16_t *palette;
     const uint8_t (*segments)[6];
