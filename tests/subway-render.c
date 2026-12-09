@@ -27,7 +27,8 @@ static void check_light_counts(void)
 static void check_light_work(void)
 {
     check_light_counts();
-    assert(sw_light_work.rows <= 192 && sw_light_work.visited <= 7680);
+    assert(sw_light_work.rows <= 6*CA_FM1_LIGHT_H &&
+           sw_light_work.visited <= 6*CA_FM1_LIGHT_W*CA_FM1_LIGHT_H);
     assert(sw_light_work.blended <= sw_light_work.visited);
     assert(sw_light_work.band_visits <= 12);
     if (sw_light_work.rows > peak_rows) peak_rows = sw_light_work.rows;
@@ -316,7 +317,7 @@ static void check_light_pixels(int large)
     static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
                                      5u<<16, 7u<<16, 12u<<16, 13u<<16};
     unsigned lit_pixels[2] = {0,0}, edge = 0, cross_band = 0;
-    unsigned palettes = 0;
+    unsigned palettes = 0, platform_strengths = 0;
     for (unsigned palette = 0; palette < NPALETTES; palette++) {
         stage_setup(0);
         pal(palette);
@@ -338,40 +339,59 @@ static void check_light_pixels(int large)
             for (unsigned layer = 0; layer < 2; layer++) {
                 for (unsigned j = 0; j < sw_lighting.count[layer]; j++) {
                     ca_fm1_light l = sw_lighting.light[layer][j];
+                    if (!layer) platform_strengths |= 1u << l.strength;
                     edge |= l.x < 0 || l.x + l.w > 240;
                     for (unsigned cut = CV_ROWS; cut < graph_h(); cut += CV_ROWS)
                         cross_band |= l.y < (int)cut && l.y + l.h > (int)cut;
                 }
             }
-            for (unsigned top = 0; top < graph_h(); top = cv_end) {
-                cv_band(240,graph_h(),0,top);
-                cv_oy = 0;
-                /* Replay all foreground strokes in white to build an occlusion
-                 * mask. Street and platform footprints are vertically disjoint. */
-                int first = sw_lighting.count[0] ? sw_lighting.before[0] : sw_lighting.before[1];
-                for (unsigned j = first; j < sw_geometry.count; j++) {
-                    sw_stroke s = sw_geometry.stroke[j];
-                    if ((s.y0 < top && s.y1 < top) || (s.y0 >= cv_end && s.y1 >= cv_end)) continue;
-                    if (s.ink & SW_FILL)
-                        cv_rect(s.x0,s.y0,s.x1-s.x0+1,s.y1-s.y0+1,0xffff);
-                    else
-                        cv_line(s.x0,s.y0,s.x1,s.y1,0xffff);
-                }
-                for (unsigned y = top; y < cv_end; y++) for (unsigned x = 0; x < 240; x++) {
-                    unsigned at = (y+graph_y())*240+x;
-                    int layer = -1;
-                    for (unsigned a = 0; a < 2; a++) {
-                        if (!a && y < sw_lighting.platform_top) continue;
-                        for (unsigned j = 0; j < sw_lighting.count[a]; j++)
-                            if (ca_fm1_light_alpha(sw_lighting.light[a][j],x,y)) layer = a;
+            for (unsigned pass = 0; pass < 2; pass++) {
+                for (unsigned top = 0; top < graph_h(); top = cv_end) {
+                    cv_band(240,graph_h(),0,top);
+                    cv_oy = 0;
+                    /* Mask only geometry drawn AFTER this light layer. */
+                    for (unsigned j = sw_lighting.before[pass]; j < sw_geometry.count; j++) {
+                        sw_stroke s = sw_geometry.stroke[j];
+                        if ((s.y0 < top && s.y1 < top) || (s.y0 >= cv_end && s.y1 >= cv_end)) continue;
+                        if (s.ink & SW_FILL)
+                            cv_rect(s.x0,s.y0,s.x1-s.x0+1,s.y1-s.y0+1,0xffff);
+                        else
+                            cv_line(s.x0,s.y0,s.x1,s.y1,0xffff);
                     }
-                    /* The platform foreground is emitted before the street
-                     * light; its own level never intersects a street fixture. */
-                    if (layer < 0 || cv_px[(y-top)*240+x] || (x >= 4 && x < 89 && y >= 4 && y < 22))
-                        assert(host_screen[at] == unlit[at]);
-                    if (host_screen[at] != unlit[at]) {
-                        lit_pixels[layer]++;
-                        changed_under_theme++;
+                    for (unsigned y = top; y < cv_end; y++) for (unsigned x = 0; x < 240; x++) {
+                        unsigned at = (y+graph_y())*240+x;
+                        int layer = -1;
+                        unsigned alpha = 0;
+                        uint16_t tint = 0;
+                        for (unsigned a = 0; a < 2; a++) {
+                            if (!a && y < sw_lighting.platform_top) continue;
+                            for (unsigned j = 0; j < sw_lighting.count[a]; j++) {
+                                ca_fm1_light light = sw_lighting.light[a][j];
+                                unsigned coverage = ca_fm1_light_alpha(light,x,y);
+                                if (!coverage) continue;
+                                assert(layer < 0); /* Neither adjacent bays nor levels overlap. */
+                                layer = a;
+                                alpha = coverage;
+                                tint = light.tint;
+                            }
+                        }
+                        if (layer != (int)pass && (layer >= 0 || pass)) continue;
+                        uint16_t expected = unlit[at];
+                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < 89 && y >= 4 && y < 22)) {
+                            if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
+                                tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
+                            uint16_t old = swap16(expected);
+                            unsigned inv = 15-alpha;
+                            unsigned r = ((old >> 11)*inv+(tint >> 11)*alpha+7)/15;
+                            unsigned g = (((old >> 5)&63)*inv+((tint >> 5)&63)*alpha+7)/15;
+                            unsigned b = ((old&31)*inv+(tint&31)*alpha+7)/15;
+                            expected = swap16((r << 11) | (g << 5) | b);
+                        }
+                        assert(host_screen[at] == expected);
+                        if (expected != unlit[at]) {
+                            lit_pixels[pass]++;
+                            changed_under_theme++;
+                        }
                     }
                 }
             }
@@ -380,6 +400,7 @@ static void check_light_pixels(int large)
         }
         palettes += changed_under_theme > 100;
     }
+    assert(platform_strengths == ((1u << 2) | (1u << CA_FM1_LIGHT_ALPHA)));
     assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1]);
     printf("Light masks large=%d themes=%u platform=%u street=%u edge=%u cross_band=%u\n",
            large,palettes,lit_pixels[0],lit_pixels[1],edge,cross_band);

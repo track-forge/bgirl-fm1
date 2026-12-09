@@ -82,19 +82,18 @@ static struct {
 static int sw_light_disabled;
 #endif
 
-static void sw_receive_light(unsigned layer, int x, int y, uint16_t tint)
+static void sw_receive_light(unsigned layer, int x, int y, int w, int h,
+                             uint16_t tint, unsigned strength)
 {
-    const int w = CA_FM1_LIGHT_W, h = CA_FM1_LIGHT_H;
     x -= w / 2;
-    y -= h / 2;
     int top = layer ? 0 : sw_lighting.platform_top;
     if (x+w <= 0 || x >= SW_WIDTH || y+h <= top || y >= sw_geometry.camera.h)
         return;
     /* A 128-pixel strip pitches each fixture by 31 pixels of jitter at
-     * most. Visible origins span less than 240+40+31 pixels, so at most
+     * most. Visible origins span less than 240+88+31 pixels, so at most
      * three strips can contribute, including partial edge footprints. */
     sw_lighting.light[layer][sw_lighting.count[layer]++] =
-        (ca_fm1_light){x,y,w,h,tint,CA_FM1_LIGHT_ALPHA};
+        (ca_fm1_light){x,y,w,h,tint,strength};
 }
 
 static sw_route sw_journey(uint32_t phase)
@@ -256,10 +255,13 @@ static void sw_platform(uint32_t phase, int y)
         sw_geometry.cells++;
         sw_line(p.x,y+78,p.x-11,y+84,SW_RAIL);
     }
-    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
-        sw_geometry.cells++;
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH+CA_FM1_LIGHT_W/2-36; p.cell++, p.x += 128) {
         int x = p.x+34+(int)(sw_detail(SW_PLATFORM,p.cell,4,91)&31);
-        sw_receive_light(0,x+2,sw_screen_y(y+11),0x77ff);
+        int dim = p.cell & 1;
+        sw_receive_light(0,x+2,sw_screen_y(y+11),dim ? 56 : CA_FM1_LIGHT_W,
+                         dim ? 56 : CA_FM1_LIGHT_H,0x77ff,dim ? 2 : CA_FM1_LIGHT_ALPHA);
+        if (p.x >= SW_WIDTH) break; /* Only the wash reaches in from that bay. */
+        sw_geometry.cells++;
         sw_fill(x,y+10,x+6,y+80,SW_SHADOW);
         sw_line(x,y+10,x,y+80,SW_STEEL);
         sw_line(x+6,y+13,x+6,y+80,SW_MORTAR);
@@ -362,9 +364,9 @@ static void sw_street_lamps(uint32_t phase, int y)
 {
     if (y >= 100 || y + 93 < 0) return;
     for (sw_strip p = sw_first(phase * SW_WALK >> 16,128); p.x < SW_WIDTH; p.cell++, p.x += 128) {
-        sw_geometry.cells++;
         int x = p.x+35+(int)(sw_detail(SW_STREET,p.cell,4,91)&31);
-        sw_receive_light(1,x+12,sw_screen_y(y+38),0xfe45);
+        sw_receive_light(1,x+12,sw_screen_y(y+38),72,60,0xfe45,3);
+        sw_geometry.cells++;
         sw_line(x,y+79,x,y+40,SW_STEEL);
         sw_line(x,y+40,x+9,y+37,SW_STEEL);
         sw_line(x+9,y+38,x+15,y+38,SW_LIGHT);
@@ -432,9 +434,40 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_stairs(120+12*SW_WALK-walk-16*SW_WALK,SW_PLATFORM,SW_STREET,eye);
 }
 
-static inline unsigned sw_blend_channel(unsigned old, unsigned tint, unsigned alpha)
+/* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum
+ * plus rounding is at most 952 per lane, so neither multiply nor the
+ * additions in the exact divide-by-15 can carry across channels. */
+static inline uint32_t sw_light_pack(uint16_t pixel)
 {
-    return (old*(15-alpha) + tint*alpha + 7)/15;
+    return ((uint32_t)(pixel & 0xf800) << 9) | ((uint32_t)(pixel & 0x07e0) << 5) |
+           (pixel & 0x001f);
+}
+
+static inline uint16_t sw_light_mix(uint16_t pixel, unsigned inv, uint32_t tint)
+{
+    const uint32_t lane = (1u << 20) | (1u << 10) | 1u;
+    uint32_t sum = sw_light_pack(pixel)*inv + tint + 8*lane;
+    /* Divide each lane by 15: (n+1), plus its high nibbles, then >>4.
+     * The added 8 above includes the +1 and the usual rounding bias 7. */
+    sum += (sum >> 4) & (63*lane);
+    sum += (sum >> 8) & (3*lane);
+    sum >>= 4;
+    return ((sum >> 9) & 0xf800) | ((sum >> 5) & 0x07e0) | (sum & 0x001f);
+}
+
+static inline void sw_light_span(int from, int to, uint16_t *row, uint32_t tint,
+                                 unsigned alpha)
+{
+    from = clamp(from,0,SW_WIDTH);
+    to = clamp(to,0,SW_WIDTH);
+    unsigned inv = 15-alpha;
+    tint *= alpha;
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+    sw_light_work.visited += to-from;
+    sw_light_work.blended += to-from;
+#endif
+    for (int x = from; x < to; x++)
+        row[x] = swap16(sw_light_mix(swap16(row[x]),inv,tint));
 }
 
 static void sw_light_band(unsigned layer, uint32_t palette)
@@ -444,7 +477,6 @@ static void sw_light_band(unsigned layer, uint32_t palette)
 #endif
     for (unsigned i = 0; i < sw_lighting.count[layer]; i++) {
         const ca_fm1_light *light = &sw_lighting.light[layer][i];
-        int left = clamp(light->x,0,SW_WIDTH), right = clamp(light->x+light->w,0,SW_WIDTH);
         int top = clamp(light->y,(int)cv_top,(int)cv_end);
         int end = clamp(light->y+light->h,(int)cv_top,(int)cv_end);
         if (!layer && top < sw_lighting.platform_top) top = sw_lighting.platform_top;
@@ -455,28 +487,25 @@ static void sw_light_band(unsigned layer, uint32_t palette)
         uint16_t tint = light->tint;
         if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
             tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
-        unsigned r = tint >> 11, g = (tint >> 5) & 63, b = tint & 31;
-        int w = light->w, h = light->h;
-        unsigned radius = w*w*h*h;
+        uint32_t packed = sw_light_pack(tint);
         for (int y = top; y < end; y++) {
-            int dy = (2*(y-light->y)+1-h)*w;
-            int dx = (2*(left-light->x)+1-w)*h;
-            uint16_t *pixel = cv_px + (y-cv_top)*SW_WIDTH + left;
+            unsigned row = y-light->y;
+            unsigned width = ca_fm1_light_width(*light,row);
+            if (!width) continue;
+            unsigned core = ca_fm1_light_core(*light,row);
+            int outer = (light->w-width+1)/2;
+            int middle = core >= 2 ? (light->w-(2*width+2)/3+1)/2 : outer;
+            int inner = core > 2 ? (light->w-(width+2)/3+1)/2 : middle;
+            int l = light->x, r = l+light->w;
+            uint16_t *pixels = cv_px+(y-cv_top)*SW_WIDTH;
 #ifdef BGIRL_SUBWAY_LIGHT_TEST
             sw_light_work.rows++;
-            sw_light_work.visited += right-left;
 #endif
-            for (int x = left; x < right; x++, pixel++, dx += 2*h) {
-                unsigned alpha = ca_fm1_light_step(dx*dx + dy*dy, radius, light->strength);
-                if (!alpha) continue;
-                uint16_t old = swap16(*pixel);
-                *pixel = swap16((sw_blend_channel(old >> 11,r,alpha) << 11) |
-                                (sw_blend_channel((old >> 5) & 63,g,alpha) << 5) |
-                                sw_blend_channel(old & 31,b,alpha));
-#ifdef BGIRL_SUBWAY_LIGHT_TEST
-                sw_light_work.blended++;
-#endif
-            }
+            sw_light_span(l+outer,l+middle,pixels,packed,1);
+            sw_light_span(l+middle,l+inner,pixels,packed,2);
+            sw_light_span(l+inner,r-inner,pixels,packed,core);
+            sw_light_span(r-inner,r-middle,pixels,packed,2);
+            sw_light_span(r-middle,r-outer,pixels,packed,1);
         }
     }
 }
