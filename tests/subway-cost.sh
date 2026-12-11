@@ -6,12 +6,19 @@ cd "$(dirname "$0")/.."
 candidate=$PWD
 base=de8787ef16c3818ed81aed0a2d51a8cf40d47774
 lighting=''
-if [ "${3:-}" = --lighting ]; then
+negative_control=''
+comparison_mode=${3:-}
+unset BGIRL_SUBWAY_GESTURES
+if [ "$comparison_mode" = --lighting ]; then
     base=8a39ef07cac8c7fe985650b998b0522435011770
     lighting=-DSUBWAY_LIGHTING_COMPARE
-elif [ "${3:-}" = --generated ]; then
+elif [ "$comparison_mode" = --generated ]; then
     base=4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3
     lighting=-DSUBWAY_LIGHTING_COMPARE
+    if [ "${4:-}" = --paint-negative-control ]; then
+        negative_control=-DBGIRL_PAINT_NEGATIVE_CONTROL
+        echo "Negative control: adding 100 us to each candidate SUBWAY paint"
+    fi
 elif [ "${3:-}" = --historical ]; then
     base=85e3c00950c68ae645cbc36f69663578eb388b69
 fi
@@ -26,16 +33,18 @@ test -z "$(git status --porcelain --untracked-files=no)"
 if [ -n "$lighting" ]; then git merge-base --is-ancestor "$base" HEAD; fi
 for variant in parent candidate; do
     root=$candidate
+    paint_probe=$negative_control
     viewport=-DSUBWAY_VIEWPORT_COMPARE
     if [ "$variant" = parent ]; then
         if [ -z "$lighting" ]; then viewport=''; fi
         root=$parent
+        paint_probe=''
     fi
     # cost.c includes the selected tree's harness via -Itests, whose
     # quoted paths then resolve the selected tree's own firmware.
     (
         cd "$root"
-        cc -O2 -w -ffp-contract=off -DBGIRL_SUBWAY_COMPARE $viewport $lighting -fstack-usage \
+        cc -O2 -w -ffp-contract=off -DBGIRL_SUBWAY_COMPARE $viewport $lighting $paint_probe -fstack-usage \
             -Itests -Ifelucca/firmware/hal -Ifelucca/firmware/bsp/chip \
             -Ifelucca/firmware/bsp/boards/fm1 -Ifelucca/build/gen -Ifelucca/firmware/src \
             "$candidate/examples/cyberart-spike/cost.c" -lm -o "$out/$variant"
@@ -43,6 +52,17 @@ for variant in parent candidate; do
 done
 rounds=1
 if [ -n "$lighting" ]; then rounds=5; fi
+run_cost() {
+    name=$1
+    shift
+    if [ "$comparison_mode" = --generated ]; then
+        log="$out/round-$round-$name.log"
+        "$@" >"$log"
+        cat "$log"
+    else
+        "$@"
+    fi
+}
 round=1
 while [ "$round" -le "$rounds" ]; do
     echo "round=$round"
@@ -51,10 +71,11 @@ while [ "$round" -le "$rounds" ]; do
             if [ $((round % 2)) = 0 ]; then variants='candidate parent'; else variants='parent candidate'; fi
             for variant in $variants; do
                 echo "$variant standard mode=$mode large=$large"
-                "$out/$variant" "$mode" "$large" "$out/$variant-$mode-$large"
+                run_cost "$variant-$mode-$large" "$out/$variant" "$mode" "$large" "$out/$variant-$mode-$large"
                 if [ "$mode" = 1 ] && [ -n "$lighting" ]; then
                     echo "$variant gestures mode=$mode large=$large"
-                    BGIRL_SUBWAY_GESTURES=1 "$out/$variant" "$mode" "$large" "$out/$variant-gestures-$mode-$large"
+                    run_cost "$variant-gestures-$mode-$large" env BGIRL_SUBWAY_GESTURES=1 \
+                        "$out/$variant" "$mode" "$large" "$out/$variant-gestures-$mode-$large"
                 fi
             done
             if [ "$mode" = 1 ] && [ "${3:-}" != --historical ] && [ -z "$lighting" ]; then
@@ -83,3 +104,7 @@ for format in pcm project; do
 done
 size -A "$out/parent" "$out/candidate" | awk '$1 ~ /^\.(text|data|bss|rodata)$/ || $0 ~ /file format/'
 wc -c "$parent/felucca/build/emu/felucca.wasm" "$candidate/felucca/build/emu/felucca.wasm"
+
+if [ "$comparison_mode" = --generated ]; then
+    python3 tests/subway-paint-gate.py "$out"
+fi

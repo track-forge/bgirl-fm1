@@ -78,7 +78,27 @@ SVG decode. The bridge does not compile native geometry.
 Build two clean checkouts independently with `./build.sh --web`. Parent
 is `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3` (PR #114) and must be an
 ancestor of the candidate. Use `tests/subway-cost.sh PARENT OUT --generated`
-for alternating parent/candidate rounds and byte comparisons.
+for five alternating parent/candidate rounds and byte comparisons. Each
+viewport (NORMAL/LARGE) and input scenario (standard/gestures) has its own
+gate on p50 and p95 busy SUBWAY paint times (the first eight paints are
+discarded). For each metric, a round is over budget only when the candidate
+exceeds its matched parent by more than **20% or 10 µs, whichever is larger**.
+Three or more over-budget rounds fail that metric and the command. Pairing
+and reversing execution order help control for host drift; two outlier
+rounds cannot fail the gate, and p99/max are diagnostics rather than gates.
+Use the same host and an idle test window; the threshold is a host regression
+budget, not a hardware deadline.
+
+```sh
+tests/subway-cost.sh PARENT OUT --generated
+# Separate output directory. Expected exit 1 from the paint gate, after byte checks:
+tests/subway-cost.sh PARENT NEGATIVE_OUT --generated --paint-negative-control
+```
+
+The negative control adds 100 µs inside each timed candidate SUBWAY paint in
+the host harness only; it must not change PCM or project bytes. Each round's
+log is retained in its output directory, and the gate prints all five pairs
+and the breach count for each viewport, scenario and metric.
 
 ```sh
 mkdir -p /tmp/subway-native/ppm
@@ -104,7 +124,7 @@ separate from technical qualification.
 ## Qualification results
 
 Production runtime revision: `a510907bd5df616c6769e4288163065208e3caee`;
-later provenance/evidence commits do not change firmware or harnesses.
+later provenance and qualification changes do not change firmware.
 Exact parent: `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3`.
 
 - [Raw qualification](subway-art/trace-renders.png): each row shows vector
@@ -171,5 +191,6 @@ Exact parent: `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3`.
   standard paint p50/p95/p99 values in µs: NORMAL 89/126/193 → 86/129/163;
   LARGE 90/125/153 → 84/131/173. The larger tail in LARGE is not uniform:
   LARGE gesture p99 174 → 162 and median 88 → 84. Real Chromium LCD
-  cadence stays near 65 ms median; capture/telemetry are wall-clock sampled
-  and not hardware deadlines.
+  cadence stays near 65 ms median. The worklet publishes sampled aggregate
+  audio load, not a deadline-miss counter. Browser audio deadline misses
+  are **unavailable**, not zero; neither LCD cadence nor load determines them.
