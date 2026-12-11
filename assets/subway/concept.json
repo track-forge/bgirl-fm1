@@ -1,0 +1,40 @@
+{
+  "job_id": "bf7c4143-2298-41ad-9565-1aa46f36ae0c",
+  "status": "succeeded",
+  "requested_credits": 1,
+  "workflow_id": "flux2-klein-text-to-image",
+  "provenance": {
+    "version": 2,
+    "workflow_ref": "6044076e-ec4b-402f-b687-3cfac1fa0841",
+    "workflow_version_ref": "bf7883fc-ca8c-4c63-887e-8b2c3cf9531a",
+    "hashes": {
+      "import_hash": "2e764f54d03fa2ac6d684720918899ded0125293325c57701ed12bdbff98bd1f",
+      "api_prompt_hash": "7f96994d871b903ee7abe332f63e8c7915f165aabf0f5e3021027da8f3eba2f6",
+      "api_prompt_hash_source": "registry_metadata"
+    },
+    "seeds": [
+      {
+        "value": 1299005400216877,
+        "source": "randomized",
+        "node_id": "75:73",
+        "input_key": "noise_seed",
+        "param_key": "75:73.noise_seed"
+      },
+      {
+        "value": 6629893034651975,
+        "source": "randomized",
+        "node_id": "77:73",
+        "input_key": "noise_seed",
+        "param_key": "77:73.noise_seed"
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "id": "dc8cdc7a-3bf4-43f7-b8ae-5562f55c9f61",
+      "output_id": null,
+      "asset_id": null,
+      "mime_type": "image/jpeg"
+    }
+  ]
+}

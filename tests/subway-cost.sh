@@ -9,6 +9,9 @@ lighting=''
 if [ "${3:-}" = --lighting ]; then
     base=8a39ef07cac8c7fe985650b998b0522435011770
     lighting=-DSUBWAY_LIGHTING_COMPARE
+elif [ "${3:-}" = --generated ]; then
+    base=4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3
+    lighting=-DSUBWAY_LIGHTING_COMPARE
 elif [ "${3:-}" = --historical ]; then
     base=85e3c00950c68ae645cbc36f69663578eb388b69
 fi
