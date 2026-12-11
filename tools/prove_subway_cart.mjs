@@ -49,6 +49,44 @@ try {
       const first = data.slice(0, 4);
       return data.some((value, i) => value !== first[i % 4]);
     });
+    const pixels = await page.evaluate(async source => {
+      const actual = document.querySelector('#art canvas');
+      const doc = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement;
+      const [, , w, h] = doc.getAttribute('viewBox').split(/[, ]+/).map(Number);
+      const scale = 1024 / Math.max(w, h);
+      doc.setAttribute('width', Math.max(1, Math.round(w * scale)));
+      doc.setAttribute('height', Math.max(1, Math.round(h * scale)));
+      const svgUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],
+        {type: 'image/svg+xml'}));
+      const reference = new Image();
+      try {
+        reference.src = svgUrl;
+        await reference.decode();
+      } finally {
+        URL.revokeObjectURL(svgUrl);
+      }
+      const canvas = document.createElement('canvas');
+      const width = canvas.width = actual.width;
+      const height = canvas.height = actual.height;
+      const fit = Math.min(width / w, height / h);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(reference, (width - w * fit) / 2, (height - h * fit) / 2, w * fit, h * fit);
+      const expected = ctx.getImageData(0, 0, width, height).data;
+      const rendered = actual.getContext('2d').getImageData(0, 0, width, height).data;
+      let compared = 0, changed = 0, totalError = 0;
+      for (let i = 0; i < expected.length; i += 4) {
+        if (expected[i + 3] !== 255) continue;
+        compared++;
+        const error = Math.max(...[0, 1, 2].map(channel => Math.abs(expected[i + channel] - rendered[i + channel])));
+        changed += error > 4;
+        totalError += error;
+      }
+      return {compared, changed, meanError: totalError / compared};
+
+    }, svg);
+    console.log(JSON.stringify(pixels));
+    assert(pixels.compared && pixels.meanError < 20,
+      'Engine pixels substantially differ from independently decoded source');
     const name = basename(file, '.svg');
     await page.locator('#art canvas').screenshot({path: resolve(output, name + '.png')});
     await writeFile(resolve(output, name + '.cart.json'), cart + '\n');
