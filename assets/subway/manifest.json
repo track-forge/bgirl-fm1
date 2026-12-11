@@ -207,6 +207,14 @@
       260
     ]
   },
+  "docs/ui/subway-art/chromium-large-train.png": {
+    "bytes": 13451,
+    "sha256": "1a64734599c6a819f1db65972bf2b988932066ceb550686b692e1dd5bce94a14",
+    "dimensions": [
+      720,
+      480
+    ]
+  },
   "docs/ui/subway-art/chromium-large.png": {
     "bytes": 49612,
     "sha256": "b282dbc513f65af8ba9a0e355f8dfa0511b27339e80abe498676b6550ade3946",
@@ -221,6 +229,14 @@
     "dimensions": [
       720,
       260
+    ]
+  },
+  "docs/ui/subway-art/chromium-normal-train.png": {
+    "bytes": 13527,
+    "sha256": "39b4845f1df2792b4365a63a130f2575e9fb2274902c65be9f8bb6138ef0a308",
+    "dimensions": [
+      720,
+      480
     ]
   },
   "docs/ui/subway-art/chromium-normal.png": {
@@ -240,24 +256,24 @@
     ]
   },
   "docs/ui/subway-art/native-large.png": {
-    "bytes": 49084,
-    "sha256": "80959548539df347e3be5eaef428c6a92360f41077b1e4fdc678c5765ae2bfe3",
+    "bytes": 49706,
+    "sha256": "818405a918a67266e3f029c4b0346d6ed71d9b703f79ef27be37d780ba329efd",
     "dimensions": [
       1920,
       520
     ]
   },
   "docs/ui/subway-art/native-normal.png": {
-    "bytes": 49084,
-    "sha256": "80959548539df347e3be5eaef428c6a92360f41077b1e4fdc678c5765ae2bfe3",
+    "bytes": 49706,
+    "sha256": "818405a918a67266e3f029c4b0346d6ed71d9b703f79ef27be37d780ba329efd",
     "dimensions": [
       1920,
       520
     ]
   },
   "docs/ui/subway-art/seeds.png": {
-    "bytes": 20042,
-    "sha256": "ec9e3e5e50b596268e7d77ed3fdd5fac2e714ce61561c9436e1c1e96fb165268",
+    "bytes": 20520,
+    "sha256": "5a336c35981545a884d6ae5b10b54fe750e946ed4b98f1990fc27070b0b48c78",
     "dimensions": [
       720,
       520

@@ -139,13 +139,15 @@ Exact parent: `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3`.
   [native LARGE](subway-art/native-large.png),
   [Chromium NORMAL](subway-art/chromium-normal.png),
   [Chromium LARGE](subway-art/chromium-large.png),
+  [moving train, Chromium NORMAL](subway-art/chromium-normal-train.png),
+  [moving train, Chromium LARGE](subway-art/chromium-large-train.png),
   [NORMAL HUD](subway-art/chromium-normal-hud.png),
   [LARGE HUD](subway-art/chromium-large-hud.png),
   [seed 0x106 vs 0x107](subway-art/seeds.png).
   Native captures include 128 frames per mode at 1/8-bar increments; repeated
   0x106 files compare byte-for-byte. Full browser script drives the real panel
   in both presentation modes and viewport widths; train/body/platform overlap
-  and the transition contours are retained. The handrail ends in a short
+  and the transition contours are retained. Train-only strips show the actual 240×220 scene crop; full LCD strips retain the panel readouts. The handrail ends in a short
   landing cap rather than preserving the full isolated stair silhouette.
 - Mandatory shared-landing bound is `86 + 79 + 26 = 191`, below 192.
   Platform worst case is four fixed wall operations; five times two wall
