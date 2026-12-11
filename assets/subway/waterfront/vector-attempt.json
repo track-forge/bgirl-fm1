@@ -1,0 +1,12 @@
+{
+  "job_id": "5abf2aec-955e-4850-b3bc-a14be1f2f1e2",
+  "status": "running",
+  "error_code": "RECONCILIATION_UNRESOLVED",
+  "requested_credits": 1,
+  "workflow_id": "unlimited-svg-image-to-vector",
+  "provenance": {
+    "workflow_ref": "96cbea80-a56b-490b-8a76-da36b97f074a",
+    "workflow_version_ref": "cf7728ad-a401-4d7e-af5c-7bcb8fb52ece"
+  },
+  "outputs": []
+}

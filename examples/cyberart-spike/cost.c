@@ -2,7 +2,12 @@
 #include <stdint.h>
 #include <time.h>
 
-enum { QUANTA = 8192, AUDIO_CAP = QUANTA * 5, SCENE_CAP = 1024 };
+#ifdef SUBWAY_WATERFRONT_COMPARE
+enum { QUANTA = 49152, SCENE_CAP = 8192 };
+#else
+enum { QUANTA = 8192, SCENE_CAP = 1024 };
+#endif
+enum { AUDIO_CAP = QUANTA * 5 };
 static uint64_t irq_times[AUDIO_CAP], scene_times[SCENE_CAP];
 static uint32_t irq_count, scene_count;
 static int measuring;
@@ -93,6 +98,9 @@ int main(int argc, char **argv)
 #ifdef SUBWAY_LIGHTING_COMPARE
     uint64_t transition_max = 0;
     unsigned busy = 0, transitions = 0, heard = 0;
+#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+    uint32_t route_coverage = 0;
+#endif
     assert(NTRK == 6);
 #endif
     measuring = 1;
@@ -137,7 +145,14 @@ int main(int argc, char **argv)
                     assert(scene_count < SCENE_CAP);
                     scene_times[scene_count++] = duration;
                     sw_route route = sw_journey(subway_ui.distance >> 1);
+                    #if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+                    if (mode) route_coverage |= 1u << ((subway_ui.distance >> 1) / SW_BAR);
+#endif
+#ifdef SUBWAY_ROUTE_PLACE
+                    if (mode && route.place != route.target) {
+#else
                     if (mode && route.level != route.target) {
+#endif
                         transitions++;
                         if (duration > transition_max) transition_max = duration;
                     }
@@ -197,6 +212,12 @@ int main(int argc, char **argv)
            );
 #ifdef SUBWAY_LIGHTING_COMPARE
     assert(heard == (1u << NTRK)-1 && scene_count > 30 && (!mode || transitions));
+#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+    if (mode) {
+        printf("route bars visited=%08x\n",route_coverage);
+        assert(route_coverage == UINT32_MAX);
+    }
+#endif
     printf("active_tracks=%02x busy=%u transitions=%u transition_max=%llu ns\n",
            heard,busy,transitions,(unsigned long long)transition_max);
     distribution("busy UI paint",scene_times,scene_count);

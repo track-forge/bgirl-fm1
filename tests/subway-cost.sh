@@ -7,14 +7,19 @@ candidate=$PWD
 base=de8787ef16c3818ed81aed0a2d51a8cf40d47774
 lighting=''
 negative_control=''
+route_profile=''
 comparison_mode=${3:-}
 unset BGIRL_SUBWAY_GESTURES
 if [ "$comparison_mode" = --lighting ]; then
     base=8a39ef07cac8c7fe985650b998b0522435011770
     lighting=-DSUBWAY_LIGHTING_COMPARE
-elif [ "$comparison_mode" = --generated ]; then
+elif [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
     base=4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3
     lighting=-DSUBWAY_LIGHTING_COMPARE
+    if [ "$comparison_mode" = --waterfront ]; then
+        base=aa0268130312f1576199c06da9616d6442729ebf
+        route_profile=-DSUBWAY_WATERFRONT_COMPARE
+    fi
     if [ "${4:-}" = --paint-negative-control ]; then
         negative_control=-DBGIRL_PAINT_NEGATIVE_CONTROL
         echo "Negative control: adding 100 us to each candidate SUBWAY paint"
@@ -35,16 +40,18 @@ for variant in parent candidate; do
     root=$candidate
     paint_probe=$negative_control
     viewport=-DSUBWAY_VIEWPORT_COMPARE
+    route_place=-DSUBWAY_ROUTE_PLACE
     if [ "$variant" = parent ]; then
         if [ -z "$lighting" ]; then viewport=''; fi
         root=$parent
         paint_probe=''
+        route_place=''
     fi
     # cost.c includes the selected tree's harness via -Itests, whose
     # quoted paths then resolve the selected tree's own firmware.
     (
         cd "$root"
-        cc -O2 -w -ffp-contract=off -DBGIRL_SUBWAY_COMPARE $viewport $lighting $paint_probe -fstack-usage \
+        cc -O2 -w -ffp-contract=off -DBGIRL_SUBWAY_COMPARE $viewport $lighting $route_profile $route_place $paint_probe -fstack-usage \
             -Itests -Ifelucca/firmware/hal -Ifelucca/firmware/bsp/chip \
             -Ifelucca/firmware/bsp/boards/fm1 -Ifelucca/build/gen -Ifelucca/firmware/src \
             "$candidate/examples/cyberart-spike/cost.c" -lm -o "$out/$variant"
@@ -55,7 +62,7 @@ if [ -n "$lighting" ]; then rounds=5; fi
 run_cost() {
     name=$1
     shift
-    if [ "$comparison_mode" = --generated ]; then
+    if [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
         log="$out/round-$round-$name.log"
         "$@" >"$log"
         cat "$log"
@@ -105,6 +112,6 @@ done
 size -A "$out/parent" "$out/candidate" | awk '$1 ~ /^\.(text|data|bss|rodata)$/ || $0 ~ /file format/'
 wc -c "$parent/felucca/build/emu/felucca.wasm" "$candidate/felucca/build/emu/felucca.wasm"
 
-if [ "$comparison_mode" = --generated ]; then
+if [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
     python3 tests/subway-paint-gate.py "$out"
 fi

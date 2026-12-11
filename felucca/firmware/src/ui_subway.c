@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Original wire art: a sidewalk, stairwell and island-platform journey.
+ * Original wire art: a sidewalk, island-platform and waterfront journey.
  * Lateral distance follows musical phase, not wall time or repaint count.
  */
 #include "../../../lib/cyberart-fm1-adapter/native.h"
@@ -8,6 +8,9 @@
 #include "subway_art_crown.h"
 #include "subway_art_car.h"
 #include "subway_art_stair.h"
+#include "subway_art_pier.h"
+#include "subway_art_skyline.h"
+#include "subway_art_plinth.h"
 
 _Static_assert(sizeof sw_wall_segments + sizeof sw_wall_palette +
                sizeof sw_column_segments + sizeof sw_column_palette +
@@ -16,14 +19,22 @@ _Static_assert(sizeof sw_wall_segments + sizeof sw_wall_palette +
                sizeof sw_stair_segments + sizeof sw_stair_palette <= 192,
                "generated subway const art table budget");
 
-enum { SW_STREET = 0, SW_PLATFORM = -1, SW_CAP = 192 };
+typedef enum { SW_STREET, SW_PLATFORM, SW_WATERFRONT } sw_place;
+enum { SW_CAP = 192, SW_BAR = 1u << 16, SW_LOOP = 32 * SW_BAR };
+/* Placenames are independent of the signed physical floor. */
+static const int8_t sw_levels[] = {[SW_STREET] = 0, [SW_PLATFORM] = -1, [SW_WATERFRONT] = 0};
+typedef struct { uint8_t bar; sw_place from, to; } sw_edge;
+static const sw_edge sw_edges[] = {
+    {2, SW_STREET, SW_PLATFORM}, {12, SW_PLATFORM, SW_WATERFRONT},
+    {18, SW_WATERFRONT, SW_PLATFORM}, {28, SW_PLATFORM, SW_STREET},
+};
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
-       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_INKS, SW_FILL = 128 };
+       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_INKS, SW_FILL = 128 };
 enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32,
        SW_STAIR_STROKES = 8*3 + NELEM(sw_stair_segments), SW_LAMP_STROKES = 9,
        SW_CURB_STROKES = 8, SW_TAG_STROKES = NELEM(sw_crown_segments) };
 typedef struct {
-    int8_t level, target;
+    sw_place place, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
 } sw_route;
 typedef struct { uint8_t x0, y0, x1, y1, ink; } sw_stroke;
@@ -34,11 +45,11 @@ static struct {
 } subway_graph;
 static struct {
     uint32_t last_word, distance, changed_ms;
-    uint8_t active, initialized, overlay;
+    uint8_t active, initialized, overlay, entry;
     uint8_t rate;
 } subway_ui = {.rate = 1};
 
-enum { SW_DISTANCE_MASK = (32u << 16) - 1, SW_OVERLAY_MS = 1000 };
+enum { SW_DISTANCE_MASK = 2u * SW_LOOP - 1, SW_OVERLAY_MS = 1000 };
 
 static void subway_observe(uint32_t word)
 {
@@ -50,7 +61,14 @@ static void subway_observe(uint32_t word)
         /* Include any movement published with STOP. An epoch change is a
          * reset, not a forward wrap; all distances are in half-Q16 units. */
         uint32_t delta = (word - subway_ui.last_word) & SUB_PHASE_MASK;
-        subway_ui.distance = (subway_ui.distance + (delta << subway_ui.rate)) & SW_DISTANCE_MASK;
+        uint32_t moved = delta << subway_ui.rate;
+        for (unsigned i = 0; i < NELEM(sw_edges); i++) {
+            uint32_t arrival = 2u*SW_BAR*(sw_edges[i].bar+2);
+            uint32_t ahead = (arrival - subway_ui.distance) & SW_DISTANCE_MASK;
+            if (ahead && ahead <= moved && moved-ahead < SW_BAR/4)
+                subway_ui.entry = 1;
+        }
+        subway_ui.distance = (subway_ui.distance + moved) & SW_DISTANCE_MASK;
     }
     subway_ui.last_word = word;
     subway_ui.active = 1;
@@ -60,7 +78,7 @@ static void subway_hide(void)
 {
     if (subway_ui.active)
         ui.force = 1;
-    subway_ui.active = subway_ui.overlay = 0;
+    subway_ui.active = subway_ui.overlay = subway_ui.entry = 0;
 }
 
 static void subway_turn(int32_t detents)
@@ -110,19 +128,24 @@ static void sw_receive_light(unsigned layer, int x, int y, int w, int h,
 
 static sw_route sw_journey(uint32_t phase)
 {
-    phase &= (16u << 16) - 1;
-    if (phase < (2u << 16) || phase >= (14u << 16))
-        return (sw_route){SW_STREET, SW_STREET, 0};
-    if (phase < (4u << 16))
-        return (sw_route){SW_STREET, SW_PLATFORM, (phase - (2u << 16)) / 2};
-    if (phase < (12u << 16))
-        return (sw_route){SW_PLATFORM, SW_PLATFORM, 0};
-    return (sw_route){SW_PLATFORM, SW_STREET, (phase - (12u << 16)) / 2};
+    phase &= SW_LOOP - 1;
+    sw_place landing = SW_STREET;
+    for (unsigned i = 0; i < NELEM(sw_edges); i++) {
+        const sw_edge *edge = &sw_edges[i];
+        uint32_t start = edge->bar * SW_BAR;
+        if (phase < start) break;
+        if (phase < start + 2*SW_BAR)
+            return (sw_route){edge->from, edge->to, (phase-start)/2};
+        landing = edge->to;
+    }
+    return (sw_route){landing, landing, 0};
 }
 
-static uint32_t sw_hash(uint32_t seed, int level, int cell)
+static uint32_t sw_hash(uint32_t seed, sw_place place, int cell)
 {
-    uint32_t hash = seed ^ ((uint32_t)level * 0x9e3779b9u) ^ ((uint32_t)cell * 0x85ebca6bu);
+    /* Preserve the established street and platform seed identities. */
+    uint32_t salt = place == SW_PLATFORM ? UINT32_MAX : (uint32_t)place;
+    uint32_t hash = seed ^ (salt * 0x9e3779b9u) ^ ((uint32_t)cell * 0x85ebca6bu);
     hash ^= hash >> 16;
     hash *= 0x7feb352du;
     hash ^= hash >> 15;
@@ -182,10 +205,10 @@ static sw_strip sw_first(int travel, int stride)
     return (sw_strip){(travel-rem)/stride,-rem};
 }
 
-static uint32_t sw_detail(int level, int cell, int period, int salt)
+static uint32_t sw_detail(sw_place place, int cell, int period, int salt)
 {
     /* Every layer completes an integral number of cells at bar 16. */
-    return sw_hash(subway_seed,level,(cell & (period-1)) + salt);
+    return sw_hash(subway_seed,place,(cell & (period-1)) + salt);
 }
 
 /* Assets occupy their native world-unit viewBox. The signed horizontal
@@ -390,20 +413,100 @@ static void sw_street_lamps(uint32_t phase, int y)
     }
 }
 
-static int sw_elevation(int level)
+/* Upper district replaces the street. Width/stride bounds include the
+ * partially visible cell at either edge, and cover either viewport. */
+enum { SW_WATERFRONT_STROKES = 8 + 2*NELEM(sw_skyline_segments) +
+    3*2 + 3*(5 + NELEM(sw_plinth_segments)) + 3*(2 + NELEM(sw_pier_segments)) + 3 };
+_Static_assert(SW_WATERFRONT_STROKES <= 86, "waterfront replaces street geometry");
+_Static_assert(sizeof sw_pier_segments + sizeof sw_pier_palette +
+               sizeof sw_skyline_segments + sizeof sw_skyline_palette +
+               sizeof sw_plinth_segments + sizeof sw_plinth_palette <= 512,
+               "waterfront immutable art budget");
+
+static void sw_waterfront(uint32_t phase, int y)
 {
-    return -level * SW_RISE;
+    if (y >= 100 || y + 93 < 0) return;
+    sw_fill(0,y,239,y+54,SW_SKY);
+    sw_fill(0,y+55,239,y+73,SW_WATER);
+    sw_line(0,y+55,239,y+55,SW_STEEL);
+    sw_fill(0,y+74,239,y+93,SW_MORTAR);
+    sw_line(0,y+77,239,y+77,SW_TILE_LOW);
+    sw_line(0,y+84,239,y+84,SW_SHADOW);
+    sw_line(0,y+70,239,y+70,SW_STEEL);
+    sw_line(0,y+64,239,y+64,SW_STEEL);
+
+    for (sw_strip p = sw_first(phase*8u >> 16,256); p.x < SW_WIDTH; p.x += 256, p.cell++) {
+        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,4,11);
+        int dir = detail & 1 ? -1 : 1;
+        int origin = p.x+(dir < 0 ? 255 : 0);
+        int top = y+26+(int)((detail >> 4) & 3);
+        for (unsigned i = 0; i < sw_skyline_recipe.count; i++) {
+            const uint8_t *roof = sw_skyline_recipe.segments[i];
+            int a = origin + dir*roof[2], b = origin + dir*roof[4];
+            /* Flat ink-1 ridgelines anchor solid silhouettes against the
+             * common waterline; the other ink keeps the traced spire. */
+            if (roof[1] == 1)
+                sw_fill(dir > 0 ? a : b,top+roof[3],dir > 0 ? b : a,y+54,SW_SHADOW);
+            else
+                sw_line(a,top+roof[3],b,top+roof[5],SW_STEEL);
+        }
+    }
+    for (sw_strip p = sw_first(phase*12u >> 16,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,4,23);
+        int x = p.x+16+(int)(detail & 63);
+        sw_line(x,y+60,x+19,y+60,SW_GLINT);
+        sw_line(x+10,y+67,x+23,y+67,SW_STEEL);
+    }
+    int walk = phase*SW_WALK >> 16;
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,4,91);
+        int lamp = p.x+40+(int)(detail & 31), tag = p.x+8+(int)((detail >> 8) & 15);
+        const uint8_t graffiti[] = {0,detail & 64 ? SW_TAG : SW_LIGHT,SW_STEEL,SW_GLINT};
+        if (detail & 512)
+            sw_fill(p.x+90,y+59,p.x+116,y+76,SW_SHADOW);
+        else
+            sw_line(p.x+95,y+62,p.x+95,y+76,SW_STEEL);
+        sw_fill(tag,y+66,tag+36,y+77,SW_SHADOW);
+        sw_art(&sw_plinth_recipe,tag,y+66,1,graffiti);
+        sw_receive_light(1,lamp+5,sw_screen_y(y+51),72,48,0xfe45,3);
+    }
+
+    sw_lighting.before[1] = sw_geometry.count;
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        int x = p.x+40+(int)(sw_detail(SW_WATERFRONT,p.cell,4,91)&31);
+        sw_line(x,y+77,x,y+50,SW_STEEL);
+        sw_line(x,y+50,x+7,y+47,SW_STEEL);
+        sw_fill(x+3,y+48,x+12,y+51,SW_RAIL);
+    }
+
+    /* Near opaque girders and supports replay after the light band. */
+    sw_fill(0,y+5,239,y+27,SW_SHADOW);
+    sw_line(0,y+10,239,y+10,SW_STEEL);
+    sw_line(0,y+24,239,y+24,SW_STEEL);
+    const uint8_t pier[] = {0,SW_STEEL,SW_MORTAR,SW_RAIL};
+    for (sw_strip p = sw_first(phase*48u >> 16,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,8,37);
+        int x = p.x+26+(int)(detail&15);
+        sw_fill(x+9,y+24,x+28,y+72,SW_SHADOW);
+        sw_line(p.x+10,y+10,p.x+116,y+24,SW_MORTAR);
+        sw_art(&sw_pier_recipe,x,y+20,1,pier);
+    }
+}
+
+static int sw_elevation(sw_place place)
+{
+    return -sw_levels[place] * SW_RISE;
 }
 
 static int sw_eye(sw_route route)
 {
-    int start = sw_elevation(route.level), end = sw_elevation(route.target);
-    /* Use nonnegative operands, so ascending and descending meet the exact
-     * same endpoints (without signed-shift or negative division artifacts). */
-    return (start*(65536u-route.progress) + end*route.progress) >> 16;
+    int start = sw_elevation(route.place), end = sw_elevation(route.target);
+    int offset = (end-start)*(int)route.progress;
+    /* Round down at either sign without relying on a signed right shift. */
+    return start + (offset < 0 ? offset-65535 : offset)/65536;
 }
 
-static void sw_stairs(int x, int from, int to, int eye)
+static void sw_stairs(int x, sw_place from, sw_place to, int eye)
 {
     if (x+64 < 0 || x >= SW_WIDTH) return;
     int y = SW_FLOOR + sw_elevation(from) - eye;
@@ -425,12 +528,16 @@ static void sw_stairs(int x, int from, int to, int eye)
 static void sw_scene(uint32_t phase, int h, sw_route route)
 {
     int eye = sw_eye(route), walk = phase * SW_WALK >> 16;
+    uint32_t local = phase & (16u*SW_BAR-1);
+    /* District changes at platform midpoints, where the upper floor is out
+     * of view. A district spans the preceding ascent and following descent. */
+    sw_place district = phase >= 8*SW_BAR && phase < 24*SW_BAR ? SW_WATERFRONT : SW_STREET;
     sw_geometry.camera = (ca_fm1_camera){64,256,SW_WIDTH,h,0,0,128,128};
     sw_geometry.count = sw_geometry.attempted = sw_geometry.clipped = 0;
     sw_geometry.dropped = sw_geometry.cells = sw_geometry.submissions = 0;
     sw_lighting.count[0] = sw_lighting.count[1] = 0;
-    sw_street(phase,-eye);
-    sw_platform(phase,SW_RISE-eye);
+    if (district == SW_STREET) sw_street(local,-eye);
+    sw_platform(local,SW_RISE-eye);
     /* Mandatory visible maxima: street 86 (9 skyline + 5*13 facades +
      * 3 curb lines + 3*3 lamps); platform is the sum below.
      * Only one 26-stroke stair bay intersects during either transition.
@@ -445,16 +552,24 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     _Static_assert(86 + SW_PLATFORM_STROKES + SW_STAIR_STROKES <= SW_CAP,
                    "shared landing budget");
     _Static_assert(86 + 2*SW_STAIR_STROKES <= SW_CAP, "street seam budget");
-    unsigned stairs = route.level == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
-    sw_street_details(phase,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
-    sw_lighting.before[1] = sw_geometry.count;
-    sw_street_lamps(phase,-eye);
+    if (district == SW_STREET) {
+        unsigned stairs = route.place == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
+        sw_street_details(local,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
+        sw_lighting.before[1] = sw_geometry.count;
+        sw_street_lamps(local,-eye);
+    } else {
+        sw_waterfront(phase,-eye);
+    }
     /* Fixed entrance bays in the same moving world, visible on approach
      * and departure, not spawned at the route state boundary. */
-    sw_stairs(120+2*SW_WALK-walk,SW_STREET,SW_PLATFORM,eye);
-    sw_stairs(120+12*SW_WALK-walk,SW_PLATFORM,SW_STREET,eye);
-    sw_stairs(120+2*SW_WALK-walk+16*SW_WALK,SW_STREET,SW_PLATFORM,eye);
-    sw_stairs(120+12*SW_WALK-walk-16*SW_WALK,SW_PLATFORM,SW_STREET,eye);
+    for (unsigned i = 0; i < NELEM(sw_edges); i++) {
+        const sw_edge *edge = &sw_edges[i];
+        int delta = (edge->bar*SW_WALK-walk+32*SW_WALK+16*SW_WALK) % (32*SW_WALK)
+                    - 16*SW_WALK;
+        sw_place upper = edge->from == SW_PLATFORM ? edge->to : edge->from;
+        if (upper == district)
+            sw_stairs(120+delta,edge->from,edge->to,eye);
+    }
 }
 
 /* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum
@@ -564,7 +679,7 @@ static void draw_subway(void)
     int beat = (word & 16383u) < 2700u;
     int section = word & SUB_SECTION;
     uint16_t ink[SW_INKS] = {
-        T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF,T_SURF,T_BG,T_MID
+        T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF,T_SURF,T_BG,T_MID,T_MID,T_SUPPORT
     };
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
         ink[SW_MORTAR] = 0x3a8cu;
@@ -578,12 +693,17 @@ static void draw_subway(void)
         ink[SW_TILE] = 0xcdceu;
         ink[SW_TILE_LOW] = 0x54f0u;
         ink[SW_TILE_JOINT] = 0x8c48u;
+        ink[SW_WATER] = 0x22b0u;
+        ink[SW_GLINT] = beat || section ? 0xfc9eu : 0xa45au;
     } else if (section || (beat && (word & SUB_DROP))) {
         ink[SW_LIGHT] = T_TEXT;
     }
-    const char *sign = route.level == route.target ?
-        (route.level == SW_PLATFORM ? "-1 PLATFORM" : "0 STREET") :
-        (route.target == SW_PLATFORM ? "0 > -1 DOWN" : "-1 > 0 UP");
+    const char *landing = route.place == SW_PLATFORM ? "-1 PLATFORM" :
+        route.place == SW_WATERFRONT ? "0 WATERFRONT" : "0 STREET";
+    const char *sign = route.place == route.target ? landing :
+        (sw_levels[route.target] < sw_levels[route.place] ? "0 > -1 DOWN" : "-1 > 0 UP");
+    int entry = subway_ui.entry && route.place == route.target;
+    subway_ui.entry = 0;
 #ifdef BGIRL_SUBWAY_LIGHT_TEST
     memset(&sw_light_work,0,sizeof sw_light_work);
 #endif
@@ -602,8 +722,8 @@ static void draw_subway(void)
             else
                 cv_line(s.x0,s.y0,s.x1,s.y1,ink[s.ink]);
         }
-        cv_rect(4,4,85,18,T_BG);
-        cv_text(6,5,&AF_C,sign,ink[SW_LIGHT]);
+        cv_rect(4,4,route.place == SW_WATERFRONT && route.target == SW_WATERFRONT ? 110 : 85,18,T_BG);
+        cv_text(6,5,&AF_C,sign,entry ? T_TEXT : ink[SW_LIGHT]);
         if (subway_ui.overlay) {
             static const char *const rates[] = {"SPEED: 1/4", "SPEED: 1/8", "SPEED: 1/16"};
             cv_rect(149,4,87,18,T_BG);
