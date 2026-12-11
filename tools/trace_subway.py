@@ -44,21 +44,47 @@ def read_paths(source, tolerance):
     if root.tag != SVG + "svg":
         raise ValueError("expected an SVG document")
     contours = []
+    definitions = {child.get("id"): child for defs in root.findall(SVG + "defs")
+                   for child in defs if child.tag == SVG + "g" and child.get("id")}
+    allowed = {
+        "svg": {"viewBox", "width", "height"}, "g": {"id", "opacity"},
+        "path": {"d", "fill", "fill-rule", "stroke", "stroke-width", "opacity",
+                 "fill-opacity", "stroke-opacity"},
+        "defs": set(), "use": {"href", "x", "y"},
+        "linearGradient": {"id", "x1", "x2", "y1", "y2"},
+        "stop": {"offset", "stop-color", "stop-opacity"},
+    }
     for el in root.iter():
-        if el.tag not in {SVG + tag for tag in ("svg", "g", "path")}:
-            raise ValueError(f"unsupported element: {el.tag}")
-        extra = set(el.attrib) - {"viewBox", "width", "height", "d", "fill", "fill-rule",
-                                 "stroke", "stroke-width", "opacity", "fill-opacity", "stroke-opacity"}
+        name = el.tag.removeprefix(SVG)
+        if not el.tag.startswith(SVG) or name not in allowed:
+            raise ValueError(f"unsupported SVG element: {el.tag}")
+        extra = set(el.attrib) - allowed[name]
         if extra:
             raise ValueError(f"unsupported SVG attributes: {sorted(extra)}")
-        if el.tag != SVG + "path":
-            continue
-        path = parse_path(el.attrib["d"])
-        edges = []
-        for curve in path:
-            pts = flatten(curve, tolerance)
-            edges.extend(zip(pts, pts[1:]))
-        contours.append(edges)
+
+    def visit(el, offset=0j, expanding=False):
+        if el.tag == SVG + "defs":
+            return
+        if el.tag == SVG + "use":
+            href = el.get("href", "")
+            if expanding or not href.startswith("#") or href[1:] not in definitions:
+                raise ValueError("unsupported use target")
+            d = complex(float(el.get("x", "0")), float(el.get("y", "0")))
+            visit(definitions[href[1:]], offset + d, True)
+            return
+        if el.tag == SVG + "path":
+            if not re.fullmatch(r"[MmLlHhVvCcQqZz0-9., +eE\s-]+", el.attrib["d"]):
+                raise ValueError("unsupported path command")
+            edges = []
+            for curve in parse_path(el.attrib["d"]):
+                pts = [p + offset for p in flatten(curve, tolerance)]
+                edges.extend(zip(pts, pts[1:]))
+            contours.append(edges)
+            return
+        for child in el:
+            visit(child, offset, expanding)
+
+    visit(root)
     return contours
 
 

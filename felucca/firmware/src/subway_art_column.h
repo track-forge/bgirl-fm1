@@ -4,7 +4,7 @@ static const uint16_t sw_column_palette[] = { 0, 44954, 65266, 0 };
 static const uint8_t sw_column_segments[][6] = {
     { 0, 1, 2, 4, 2, 66 },
     { 0, 1, 14, 4, 14, 66 },
-    { 0, 2, 1, 0, 15, 1 },
+    { 0, 2, 0, 0, 16, 0 },
 };
 static const cfa_recipe sw_column_recipe = {
     sw_column_palette, sw_column_segments, 3

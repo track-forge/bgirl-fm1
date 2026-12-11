@@ -1,0 +1,31 @@
+{
+  "job_id": "9cb57f8b-980c-4acc-854a-577ea0fcad1b",
+  "status": "succeeded",
+  "error_code": null,
+  "error_message": null,
+  "requested_credits": 1,
+  "workflow_id": "unlimited-svg-image-to-vector",
+  "provenance": {
+    "version": 2,
+    "workflow_ref": "96cbea80-a56b-490b-8a76-da36b97f074a",
+    "workflow_version_ref": "cf7728ad-a401-4d7e-af5c-7bcb8fb52ece",
+    "hashes": {
+      "import_hash": "ad5b03536c7b5af9752b994c5a95ec82203a3fba98954798f12e8df8c7754056",
+      "api_prompt_hash": "0bc965c25306a6a1c2171f6eae8ea3abe9cf503766a3636447861385fa165b73",
+      "api_prompt_hash_source": "registry_metadata"
+    },
+    "seeds": []
+  },
+  "outputs": [
+    {
+      "id": "0495858f-45d1-4b4d-9655-29344cc5c201",
+      "asset_id": null,
+      "mime_type": "image/png"
+    },
+    {
+      "id": "35468ae9-102a-4d3e-b1f8-0d151e2faac8",
+      "asset_id": null,
+      "mime_type": "image/svg+xml"
+    }
+  ]
+}
