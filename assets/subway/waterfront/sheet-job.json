@@ -1,0 +1,13 @@
+{
+  "job_id": "c035f204-aa0e-4a9a-aa08-3ae02f26c219",
+  "status": "succeeded",
+  "requested_credits": 1,
+  "workflow_id": "minimax-h3-image-edit",
+  "provenance": null,
+  "outputs": [
+    {
+      "id": "b85cd046-30fd-4af1-9715-8d8933984d55",
+      "mime_type": "image/jpeg"
+    }
+  ]
+}

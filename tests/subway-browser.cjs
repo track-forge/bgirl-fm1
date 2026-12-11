@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const seed = Number(process.env.BGIRL_VISUAL_SEED || 0x106);
 const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
+const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
 const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
 const distribution = samples => {
   const a = [...samples].sort((x,y) => x-y);
@@ -107,7 +108,7 @@ const distribution = samples => {
     for (const large of [0,1]) {
       if (large) await display(2,1);
       assert.equal((await info())[10],large);
-      for (const width of [1300,390]) {
+      for (const width of widths) {
         await page.setViewportSize({width,height:width===390?844:1000});
         const name = `${large?'large':'normal'}-${width}`;
         const current = await info();
@@ -149,9 +150,13 @@ const distribution = samples => {
         const [,y,h] = started.slice(27);
         const milestones = [[0,'street'],[2.5,'descending'],[3.5,'descent-landing'],
           [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
-          [12.5,'ascending'],[13.5,'ascent-landing'],[14.3,'street-return']];
+          [12.15,'waterfront-up-approach'],[13,'waterfront-up-mid'],[13.55,'waterfront-up-exit'],
+          [14.3,'waterfront-a'],[15.2,'waterfront-b'],[16.4,'waterfront-c'],[17.45,'waterfront-d'],
+          [18.15,'waterfront-down-approach'],[19,'waterfront-down-mid'],[19.55,'waterfront-down-exit'],
+          [20.3,'platform-return'],[28.15,'street-up-approach'],[29,'street-up-mid'],
+          [29.55,'street-up-exit'],[30.3,'street-return'],[31.75,'before-seam'],[32.2,'after-seam']];
         await page.evaluate(() => { window.paintTimes = []; window.audioLoad = []; });
-        const deadline = Date.now()+(39000);
+        const deadline = Date.now()+95000;
         const moving = new Set(), captures = new Set();
         const series = [];
         const firstTime = Date.now();
@@ -172,7 +177,7 @@ const distribution = samples => {
               }
             }
             moving.add(await graph(y,h));
-            if (phase>=14.7) break;
+            if (phase>=32.6) break;
           }
           await page.waitForTimeout(110);
         }

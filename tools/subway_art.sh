@@ -10,7 +10,7 @@ esac
 art=assets/subway
 adapter=lib/cyberart-fm1-adapter
 python3 tools/trace_subway.py $mode "$art/pieces.json"
-for piece in wall column crown car stair; do
+for piece in wall column crown car stair pier skyline plinth; do
     node --input-type=module - "$art/$piece" <<'JS'
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';

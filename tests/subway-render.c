@@ -162,6 +162,19 @@ static void clock_and_travel(void)
         assert(subway_ui.distance == dense); /* no hidden catch-up */
     }
 
+    /* Arrivals are distance crossings, not the current musical bar, and
+     * returning to HOME after one must not synthesize a second cue. */
+    subway_hide();
+    subway_ui.initialized = 0;
+    subway_ui.rate = 1;
+    subway_observe(SUB_RUNNING | (14*SW_BAR-1));
+    assert(!subway_ui.entry);
+    subway_observe(SUB_RUNNING | 14*SW_BAR);
+    assert(subway_ui.entry && sw_journey(subway_ui.distance >> 1).place == SW_WATERFRONT);
+    subway_hide();
+    subway_observe(SUB_RUNNING | 15*SW_BAR);
+    assert(!subway_ui.entry && subway_ui.distance == 28*SW_BAR);
+
     song.g[G_CLOCK] = 1;
     events_block(32);
     midi_clock_transport(0xfa,fm1_ms); events_block(32); subway_publish();
@@ -315,7 +328,8 @@ static void check_light_pixels(int large)
 {
     static uint16_t unlit[240*240];
     static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
-                                     5u<<16, 7u<<16, 12u<<16, 13u<<16};
+                                     5u<<16, 7u<<16, 12u<<16, 13u<<16,
+                                     14u<<16, 15u<<16, 18u<<16, 19u<<16};
     unsigned lit_pixels[2] = {0,0}, edge = 0, cross_band = 0;
     unsigned palettes = 0, platform_strengths = 0;
     for (unsigned palette = 0; palette < NPALETTES; palette++) {
@@ -377,7 +391,7 @@ static void check_light_pixels(int large)
                         }
                         if (layer != (int)pass && (layer >= 0 || pass)) continue;
                         uint16_t expected = unlit[at];
-                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < 89 && y >= 4 && y < 22)) {
+                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < (phases[k] >= 14u*65536 && phases[k] < 18u*65536 ? 114 : 89) && y >= 4 && y < 22)) {
                             if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
                                 tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
                             uint16_t old = swap16(expected);
@@ -410,9 +424,13 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     const uint32_t phases[] = {0,2*65536+32768,3*65536+32768,4*65536,5*65536,
-        5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536};
+        5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536,15*65536,16*65536,17*65536,
+        18*65536+32768,19*65536+32768,20*65536,28*65536+32768,
+        29*65536+32768,30*65536,31*65536};
     const char *names[] = {"street","down-entry","down-exit","platform","train-a",
-        "train-b","train-c","up-entry","up-exit","street-return"};
+        "train-b","train-c","up-entry","up-exit","waterfront","waterfront-a",
+        "waterfront-b","waterfront-c","water-down-entry","water-down-exit",
+        "platform-return","street-up-entry","street-up-exit","street-return","loop-seam"};
     unsigned max_attempts = 0, max_emitted = 0;
     const char *capture = getenv("BGIRL_NATIVE_SUBWAY_SEQUENCE");
     unsigned capture_seed = capture ? (unsigned)strtoul(capture,NULL,0) : 0x106;
@@ -473,7 +491,7 @@ int main(int argc, char **argv)
                 assert(subway_frame(phases[i],0x106u) == hashes[i]);
             }
         }
-        for (unsigned i = 0; i < 512; i++) {
+        for (unsigned i = 0; i < 1024; i++) {
             uint32_t dense = subway_frame(i*2048,capture_seed);
             if (capture_seed == 0x106) {
                 for (unsigned check = 0; check < NELEM(phases); check++)
@@ -505,7 +523,7 @@ int main(int argc, char **argv)
         /* Cover both transitions and their boundaries at finer steps with
          * widely spaced seeds, including the failing seed. */
         unsigned transition_peak = 0;
-        const uint32_t entrances[] = {2u<<16, 12u<<16};
+        const uint32_t entrances[] = {2u<<16, 12u<<16, 18u<<16, 28u<<16};
         for (uint32_t i = 0; i < 4096; i++) {
             subway_seed = 361798u + i*0x9e3779b9u;
             for (unsigned stair = 0; stair < NELEM(entrances); stair++) {
@@ -524,7 +542,7 @@ int main(int argc, char **argv)
         printf("Transition sweep height=%u emitted=%u dropped=0\n",graph_h(),transition_peak);
         for (unsigned seed = 0; seed < 1024; seed++) {
             subway_seed = seed;
-            for (uint32_t phase = 0; phase < (16u<<16); phase += 1024) {
+            for (uint32_t phase = 0; phase < (32u<<16); phase += 1024) {
                 check_geometry(phase);
                 if (sw_geometry.count > max_emitted) {
                     max_emitted = sw_geometry.count;
@@ -537,10 +555,17 @@ int main(int argc, char **argv)
             }
         }
 #endif
-        sw_route down = sw_journey(2u<<16), up = sw_journey(12u<<16);
-        assert(down.level == 0 && down.target == -1 && sw_journey(4u<<16).level == down.target);
-        assert(up.level == -1 && up.target == 0 && sw_journey(14u<<16).level == up.target);
-        assert(sw_journey(64u<<16).level == 0);
+        for (unsigned i = 0; i < NELEM(sw_edges); i++) {
+            const sw_edge *edge = &sw_edges[i];
+            uint32_t start = edge->bar * SW_BAR;
+            sw_route middle = sw_journey(start + SW_BAR);
+            assert(middle.place == edge->from && middle.target == edge->to);
+            assert(middle.progress == SW_BAR/2 && sw_eye(middle) == SW_RISE/2);
+            assert(sw_eye(sw_journey(start)) == sw_elevation(edge->from));
+            assert(sw_journey(start + 2*SW_BAR).place == edge->to);
+            assert(sw_eye(sw_journey(start + 2*SW_BAR)) == sw_elevation(edge->to));
+        }
+        assert(sw_journey(SW_LOOP).place == SW_STREET);
         song.playing = 0;
         (void)subway_frame(phases[7],0x106u);
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();

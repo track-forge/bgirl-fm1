@@ -194,3 +194,101 @@ Exact parent: `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3`.
   cadence stays near 65 ms median. The worklet publishes sampled aggregate
   audio load, not a deadline-miss counter. Browser audio deadline misses
   are **unavailable**, not zero; neither LCD cadence nor load determines them.
+
+## Waterfront extension (#118)
+
+Place and floor are separate: STREET and WATERFRONT are at level 0,
+and PLATFORM is at level −1. Music advances camera distance modulo 32
+bars in half-Q16 units, without extending or rewriting the packed music
+snapshot. At default speed the camera follows this itinerary:
+
+| Bars | Place or edge |
+|---|---|
+| 30–32, 0–2 | Street (same local world across the seam) |
+| 2–4 | Street stairs down |
+| 4–12 | Platform |
+| 12–14 | Waterfront stairs up |
+| 14–18 | Waterfront |
+| 18–20 | Waterfront stairs down |
+| 20–28 | Platform |
+| 28–30 | Street stairs up |
+
+The upper district changes at bars 8 and 24 while it is clipped offscreen.
+Stairs use the same edge list for their position and direction. No generated
+art changes the stair geometry, level interpolation, or audio. At an actual
+landing crossing, the first timely paint accents the caption. K1 alters travel
+rate, not musical phase. Existing train service remains on the platform; there
+is no overhead train.
+
+The [original reference](../../assets/subway/waterfront/inspiration.jpg) is
+the published [concept](https://www.moltazine.com/post/1d96494b-e68c-43ca-a534-374f78693453),
+not firmware. At LCD scale its [isolated crops](../../assets/subway/waterfront/concept-crops.png)
+visibly retain background through the flared steel, foreground water and fence
+in the skyline crop, and stair/fence intersections in the graffiti crop.
+Tracing the crops as separate props would retain those occluders. Instead the
+reference-conditioned sheet isolates the silhouettes with matte gutters.
+The isolated working copy is a 640-pixel Lanczos thumbnail of the retained
+JPEG, quantized to 18 colors (no dithering) and decoded back to RGB PNG. Use
+the retained bytes for reproduction rather than assuming a new model request
+will reproduce them.
+
+### Waterfront kit and reproduction
+
+The ordinary account generated the concept (one credit) and
+[isolated sheet](../../assets/subway/waterfront/sheet.jpg) (one credit, reference
+conditioned via MiniMax H3). One credit remains reserved for the Unlimited SVG
+production attempt (default 30000-token ceiling); it produced no SVG/PNG
+output during the bounded wait and reported `RECONCILIATION_UNRESOLVED`.
+The accepted raw source is therefore an **offline contour trace of the
+generated sheet**, not an output attributed to the paid vector job. No second
+job was submitted: the retained offline trace qualified. Maximum accounting
+is **3 of 24**, including the reservation, no additional social posts.
+
+| Piece | ViewBox | Pivot / layer | Native use |
+|---|---:|---|---|
+| Pier | 46×53 | Foot at y+73; near | Flared contour over procedural center fill and upper truss |
+| Skyline | 255×26 | At waterline y+55; far | Roof spans fill to the waterline; spire remains explicit linework |
+| Plinth | 36×11 | Foot at y+77; walkway | Angular source marks on rectangular concrete receiver |
+
+Use `assets/subway/waterfront/retrace.py` (Pillow, NumPy and OpenCV) only
+to rebuild the retained raw outline from the working raster. It color-keys
+the isolated props, takes bounded dark contours, and keeps their raw path
+indices for the landmark selections in `pieces.json`. Verify both outputs
+against `assets/subway/waterfront/SHA256SUMS`. Normalizing the retained outline
+needs only the existing pipeline:
+
+```sh
+python3 tools/trace_subway.py assets/subway/pieces.json
+CHROMIUM_PATH=/path/to/chrome node tools/prove_subway_cart.mjs BRIDGE OUT \
+  assets/subway/pier.svg assets/subway/skyline.svg assets/subway/plinth.svg
+cp OUT/*.cart.json assets/subway/
+tools/subway_art.sh
+tools/subway_art.sh --check
+(cd assets/subway/waterfront && sha256sum -c SHA256SUMS)
+```
+
+Bridge mount/pixel comparison (respectively pier, skyline, plinth):
+10,619 / 355 / 7,148 opaque pixels, mean maximum channel differences
+14.00 / 13.70 / 15.00 against independent SVG decode. Carts hold only the
+approved sparse lines. Native uses static recipes of 6 / 10 / 3 segments plus
+three 8-byte palettes, **138 bytes** separate from the 178-byte prior kit.
+The waterfront upper layer has an **85-operation** worst case: eight
+fixed ground/water/sky ops, two skyline strips × ten, three reflection strips
+× two, three walkway strips × eight, three pier strips × eight, and
+three near truss ops. Thus the shared landing bound is 85+79+26=190,
+and two visible stair bays without the platform use at most 85+52=137.
+Lights hold to three contributors per elevation; the new 72×48 beam
+fits the existing 88×72 maximum. The 128-pixel fixture spacing has at most
+31 pixels of jitter. Fixture washes follow the heads; upper ground/tag
+receivers precede the upper wash, and the pier masks and stairs replay after it.
+
+Use the same native and Chromium commands above with both
+`0x106` and `0x107` (set `BGIRL_SUBWAY_DESKTOP_ONLY=1` to keep evidence
+to one panel width). The native series runs through the 32-bar seam.
+Run the same byte comparison and alternating paint gate using
+`tests/subway-cost.sh PARENT OUT --waterfront`; the clean parent must be
+`aa0268130312f1576199c06da9616d6442729ebf`. Run a separate
+`OUT --waterfront --paint-negative-control` before qualifying. Each candidate
+SUBWAY measurement asserts the paint schedule visited all 32 bars, including
+the paired gesture workload. These are host/browser bounds, not device fit,
+and sampled AudioWorklet load cannot establish deadline misses.

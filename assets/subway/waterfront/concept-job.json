@@ -1,0 +1,9 @@
+{
+  "success": true,
+  "data": {
+    "job_id": "aa7f76cf-0525-4ab9-98ef-c9119eda96d6",
+    "status": "queued",
+    "requested_credits": 1
+  },
+  "request_id": "0d87d706-c97d-4654-91cf-37104bdd0168"
+}
