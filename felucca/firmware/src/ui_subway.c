@@ -3,13 +3,18 @@
  * Lateral distance follows musical phase, not wall time or repaint count.
  */
 #include "../../../lib/cyberart-fm1-adapter/native.h"
+#include "subway_art_wall.h"
+#include "subway_art_column.h"
+#include "subway_art_crown.h"
+#include "subway_art_car.h"
+#include "subway_art_stair.h"
 
 enum { SW_STREET = 0, SW_PLATFORM = -1, SW_CAP = 192 };
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
-       SW_SKY, SW_SHADOW, SW_INKS, SW_FILL = 128 };
+       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_INKS, SW_FILL = 128 };
 enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32,
-       SW_STAIR_STROKES = 26, SW_LAMP_STROKES = 9,
-       SW_CURB_STROKES = 8, SW_TAG_STROKES = 7 };
+       SW_STAIR_STROKES = 8*3 + NELEM(sw_stair_segments), SW_LAMP_STROKES = 9,
+       SW_CURB_STROKES = 8, SW_TAG_STROKES = NELEM(sw_crown_segments) };
 typedef struct {
     int8_t level, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
@@ -176,29 +181,30 @@ static uint32_t sw_detail(int level, int cell, int period, int salt)
     return sw_hash(subway_seed,level,(cell & (period-1)) + salt);
 }
 
+/* Assets occupy their native world-unit viewBox. The signed horizontal
+ * direction reflects the same landmark for the opposite stair orientation.
+ * Select scene ink roles so existing themes and light replay still apply. */
+static void sw_art(const cfa_recipe *recipe, int x, int y, int direction,
+                   const uint8_t inks[4])
+{
+    for (unsigned i = 0; i < recipe->count; i++) {
+        const uint8_t *segment = recipe->segments[i];
+        sw_line(x+direction*segment[2],y+segment[3],
+                x+direction*segment[4],y+segment[5],inks[segment[1]]);
+    }
+}
+
 static void sw_poster(int x, int y, uint32_t detail)
 {
-    int w = 14 + (detail & 7);
-    sw_fill(x,y,x+w,y+17,detail & 8 ? SW_TAG : SW_STEEL);
-    if (detail & 16) {
-        sw_fill(x+4,y+3,x+w-4,y+11,SW_SHADOW);
-        sw_line(x+4,y+7,x+w-4,y+7,SW_LIGHT);
-    } else {
-        sw_line(x+3,y+11,x+w-3,y+3,SW_SHADOW);
-        sw_line(x+3,y+3,x+w-3,y+11,SW_LIGHT);
-    }
-    sw_line(x+3,y+14,x+w-4,y+14,SW_SHADOW);
+    const uint8_t inks[] = {0,detail & 8 ? SW_TAG : SW_LIGHT,SW_STEEL,SW_RAIL};
+    sw_fill(x-2,y-2,x+26,y+18,SW_SHADOW);
+    sw_art(&sw_crown_recipe,x,y,1,inks);
 }
 
 static void sw_tag(int x, int y)
 {
-    sw_line(x,y,x,y-8,SW_TAG);
-    sw_line(x,y-8,x+6,y-3,SW_TAG);
-    sw_line(x+6,y-3,x+12,y-10,SW_TAG);
-    sw_line(x+12,y-10,x+18,y-3,SW_TAG);
-    sw_line(x+18,y-3,x+24,y-8,SW_TAG);
-    sw_line(x+24,y-8,x+24,y,SW_TAG);
-    sw_line(x,y,x+24,y,SW_TAG);
+    const uint8_t inks[] = {0,SW_TAG,SW_LIGHT,SW_RAIL};
+    sw_art(&sw_crown_recipe,x,y-16,1,inks);
 }
 
 static int sw_train_x(uint32_t phase)
@@ -212,19 +218,20 @@ static void sw_platform(uint32_t phase, int y)
 {
     if (y >= 100 || y + 99 < 0) return;
     int wall = phase * 16u >> 16, walk = phase * SW_WALK >> 16;
-    sw_fill(0,y+6,239,y+63,SW_SHADOW);
-    for (int row = 9; row <= 63; row += 9)
-        sw_line(0,y+row,239,y+row,SW_MORTAR);
+    sw_fill(0,y+6,239,y+42,SW_TILE);
+    sw_fill(0,y+43,239,y+63,SW_TILE_LOW);
+    sw_line(0,y+8,239,y+8,SW_LIGHT);
+    sw_line(0,y+43,239,y+43,SW_TILE_JOINT);
+    const uint8_t tile_ink[] = {0,SW_TILE_JOINT,SW_STEEL,SW_TAG};
     for (sw_strip bay = sw_first(wall,64); bay.x < SW_WIDTH; bay.cell++, bay.x += 64) {
         sw_geometry.cells++;
         uint32_t detail = sw_detail(SW_PLATFORM,bay.cell,4,0);
-        int x = bay.x, seam = x+8+(detail & 15);
-        sw_line(seam,y+9,seam,y+45,SW_MORTAR);
+        int x = bay.x;
+        sw_art(&sw_wall_recipe,x,y+9,1,tile_ink);
         int poster = x+21+(int)((detail>>5)&15);
-        /* One poster per two bays keeps the train, posts and stair
-         * silhouette within the stroke budget even on a shared landing. */
-        uint32_t pair = sw_detail(SW_PLATFORM,bay.cell >> 1,2,83);
-        if ((bay.cell & 1) == (int)(pair & 1))
+        /* One poster per repeating four-bay run; at most two are in view. */
+        uint32_t motif = sw_detail(SW_PLATFORM,0,1,83);
+        if ((bay.cell & 3) == (int)(motif & 3))
             sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
     }
     sw_lighting.before[0] = sw_geometry.count;
@@ -236,16 +243,20 @@ static void sw_platform(uint32_t phase, int y)
         int x = train + car*104;
         if (x+98 < 0 || x >= SW_WIDTH) continue;
         sw_fill(x,y+34,x+98,y+70,SW_STEEL);
-        sw_line(x,y+34,x+98,y+34,SW_LIGHT);
-        sw_line(x,y+63,x+98,y+63,SW_TAG);
-        for (int window = 0; window < 3; window++) {
-            int w = x+8+window*29;
-            sw_fill(w,y+40,w+18,y+52,SW_SHADOW);
-            sw_line(w,y+40,w+18,y+40,SW_LIGHT);
+        const uint8_t car_ink[] = {0,SW_LIGHT,SW_RAIL,SW_SHADOW};
+        for (unsigned i = 0; i < sw_car_recipe.count; i++) {
+            const uint8_t *segment = sw_car_recipe.segments[i];
+            if (segment[1] == 2) {
+                /* The traced window lintel fixes the position and width;
+                 * its procedural ten-unit warm fill reads at LCD scale. */
+                int top = y+34+segment[3], end = y+34+segment[5];
+                sw_fill(x+segment[2],top < end ? top : end,
+                        x+segment[4],(top > end ? top : end)+10,SW_RAIL);
+            } else {
+                sw_line(x+segment[2],y+34+segment[3],x+segment[4],y+34+segment[5],
+                        car_ink[segment[1]]);
+            }
         }
-        sw_line(x+33,y+38,x+33,y+63,SW_SHADOW);
-        sw_line(x+46,y+38,x+46,y+63,SW_SHADOW);
-        sw_line(x+59,y+38,x+59,y+63,SW_SHADOW);
     }
     sw_line(0,y+72,239,y+72,SW_STEEL);
     sw_fill(0,y+SW_FLOOR,239,y+99,SW_SHADOW);
@@ -263,9 +274,8 @@ static void sw_platform(uint32_t phase, int y)
         if (p.x >= SW_WIDTH) break; /* Only the wash reaches in from that bay. */
         sw_geometry.cells++;
         sw_fill(x,y+10,x+6,y+80,SW_SHADOW);
-        sw_line(x,y+10,x,y+80,SW_STEEL);
-        sw_line(x+6,y+13,x+6,y+80,SW_MORTAR);
-        sw_line(x-5,y+11,x+10,y+11,SW_LIGHT);
+        const uint8_t column_ink[] = {0,SW_STEEL,SW_MORTAR,SW_LIGHT};
+        sw_art(&sw_column_recipe,x-5,y+10,1,column_ink);
     }
 }
 
@@ -400,8 +410,9 @@ static void sw_stairs(int x, int from, int to, int eye)
         int top = (step & 1) ? b : b-16;
         sw_line(left+8,top < a ? top : a,left+8,b > a ? b : a,SW_RAIL);
     }
-    sw_line(x,y-16,x+64,y+rise-16,SW_LIGHT);
-    sw_line(x+64,y+rise-16,x+64,y+rise,SW_STEEL);
+    const uint8_t stair_ink[] = {0,SW_LIGHT,SW_STEEL,SW_TAG};
+    sw_art(&sw_stair_recipe,rise < 0 ? x : x+64,
+           (rise < 0 ? y+rise : y)-16,rise < 0 ? 1 : -1,stair_ink);
 }
 
 static void sw_scene(uint32_t phase, int h, sw_route route)
@@ -414,13 +425,18 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_street(phase,-eye);
     sw_platform(phase,SW_RISE-eye);
     /* Mandatory visible maxima: street 86 (9 skyline + 5*13 facades +
-     * 3 curb lines + 3*3 lamps); platform 80 (8 wall + 5 seams +
-     * 3*4 posters + 3*12 train + 4 floor + 3 visible rail ties + 3*4 posts).
+     * 3 curb lines + 3*3 lamps); platform is the sum below.
      * Only one 26-stroke stair bay intersects during either transition.
      * Two can intersect only near the loop seam, with no visible platform.
      * Reserve lamps and stairs before accepting whole optional motifs.
      * The street details are vertically separate from the platform. */
-    _Static_assert(86 + 80 + SW_STAIR_STROKES <= SW_CAP, "shared landing budget");
+    enum {
+        SW_PLATFORM_STROKES = 4 + 5*NELEM(sw_wall_segments) +
+            2*(1 + NELEM(sw_crown_segments)) + 3*(1 + NELEM(sw_car_segments)) +
+            4 + 3 + 3*(1 + NELEM(sw_column_segments))
+    };
+    _Static_assert(86 + SW_PLATFORM_STROKES + SW_STAIR_STROKES <= SW_CAP,
+                   "shared landing budget");
     _Static_assert(86 + 2*SW_STAIR_STROKES <= SW_CAP, "street seam budget");
     unsigned stairs = route.level == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
     sw_street_details(phase,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
@@ -540,7 +556,9 @@ static void draw_subway(void)
 
     int beat = (word & 16383u) < 2700u;
     int section = word & SUB_SECTION;
-    uint16_t ink[SW_INKS] = {T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF};
+    uint16_t ink[SW_INKS] = {
+        T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF,T_SURF,T_BG,T_MID
+    };
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
         ink[SW_MORTAR] = 0x3a8cu;
         ink[SW_BRICK] = 0xd450u;
@@ -550,6 +568,9 @@ static void draw_subway(void)
         ink[SW_TAG] = 0xfc9eu;
         ink[SW_SKY] = 0x294cu;
         ink[SW_SHADOW] = 0x1928u;
+        ink[SW_TILE] = 0xcdceu;
+        ink[SW_TILE_LOW] = 0x54f0u;
+        ink[SW_TILE_JOINT] = 0x8c48u;
     } else if (section || (beat && (word & SUB_DROP))) {
         ink[SW_LIGHT] = T_TEXT;
     }
