@@ -120,6 +120,13 @@ int main(int argc, char **argv)
 #endif
             uint64_t start = nanos();
             web_frame();
+#ifdef BGIRL_PAINT_NEGATIVE_CONTROL
+            /* Candidate-only test injection; no firmware code or outputs change. */
+            if (mode && subway_graph.paints != paints_before) {
+                uint64_t until = nanos() + UINT64_C(100000);
+                while (nanos() < until) { }
+            }
+#endif
             uint64_t duration = nanos() - start;
 #ifdef SUBWAY_LIGHTING_COMPARE
             frames++;

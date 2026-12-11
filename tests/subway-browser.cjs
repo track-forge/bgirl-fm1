@@ -179,7 +179,8 @@ const distribution = samples => {
         const times = await page.evaluate(() => window.paintTimes);
         const intervals = times.slice(1).map((t,i)=>t-times[i]);
         console.log(name,JSON.stringify({lcdFrames:times.length,interval:distribution(intervals),
-          audioLoad:distribution(await page.evaluate(() => window.audioLoad)),
+          sampledAudioLoad:distribution(await page.evaluate(() => window.audioLoad)),
+          audioDeadlineMisses:{status:'unavailable',reason:'AudioWorklet reports aggregate load, not deadline misses'},
           subwayDraws:end[27]-started[27],uniqueGraphs:moving.size,scene:[y,h]}));
         fs.writeFileSync(`${out}/${name}-frames.json`,JSON.stringify({seed,width:240,height:h,series}));
         {

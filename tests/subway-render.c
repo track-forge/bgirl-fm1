@@ -419,6 +419,8 @@ int main(int argc, char **argv)
     if (!capture_seed) capture_seed = 0x106;
 #ifndef BGIRL_PARENT_SUBWAY
     unsigned max_cells = 0, max_submissions = 0;
+    uint32_t peak_seed = 0, peak_phase = 0;
+    int peak_large = 0;
     assert(sw_first(-1,64).cell == -1 && sw_first(-1,64).x == -63);
     assert(sw_first(63,64).cell == 0 && sw_first(64,64).cell == 1);
     assert(sw_eye(sw_journey((4u<<16)-1)) == SW_RISE-1);
@@ -478,7 +480,14 @@ int main(int argc, char **argv)
                     if (phases[check] == i*2048) assert(dense == hashes[check]);
             }
             if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
-            if (sw_geometry.count > max_emitted) max_emitted = sw_geometry.count;
+            if (sw_geometry.count > max_emitted) {
+                max_emitted = sw_geometry.count;
+#ifndef BGIRL_PARENT_SUBWAY
+                peak_seed = capture_seed;
+                peak_phase = i*2048;
+                peak_large = large;
+#endif
+            }
 #ifndef BGIRL_PARENT_SUBWAY
             if (sw_geometry.submissions > max_submissions) max_submissions = sw_geometry.submissions;
 #endif
@@ -503,16 +512,26 @@ int main(int argc, char **argv)
                 for (uint32_t offset = 0; offset <= (2u<<16); offset += 512) {
                     check_geometry(entrances[stair] + offset);
                     if (sw_geometry.count > transition_peak) transition_peak = sw_geometry.count;
+                    if (sw_geometry.count > max_emitted) {
+                        max_emitted = sw_geometry.count;
+                        peak_seed = subway_seed;
+                        peak_phase = entrances[stair] + offset;
+                        peak_large = large;
+                    }
                 }
             }
         }
         printf("Transition sweep height=%u emitted=%u dropped=0\n",graph_h(),transition_peak);
-        if (transition_peak > max_emitted) max_emitted = transition_peak;
         for (unsigned seed = 0; seed < 1024; seed++) {
             subway_seed = seed;
             for (uint32_t phase = 0; phase < (16u<<16); phase += 1024) {
                 check_geometry(phase);
-                if (sw_geometry.count > max_emitted) max_emitted = sw_geometry.count;
+                if (sw_geometry.count > max_emitted) {
+                    max_emitted = sw_geometry.count;
+                    peak_seed = subway_seed;
+                    peak_phase = phase;
+                    peak_large = large;
+                }
                 if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
                 if (sw_geometry.cells > max_cells) max_cells = sw_geometry.cells;
             }
@@ -532,6 +551,7 @@ int main(int argc, char **argv)
 #ifndef BGIRL_PARENT_SUBWAY
     printf("Geometry maxima: cells=%u band submissions (capture seed)=%u dropped=0\n",
            max_cells,max_submissions);
+    printf("Peak seed=%u phase=%u large=%d\n",peak_seed,peak_phase,peak_large);
 #endif
     printf("Light peak contributors=%u visited=%u blended=%u rows=%u band-visits=%u scratch=%zu\n",
            peak_lights,peak_visited,peak_blended,peak_rows,peak_band_visits,sizeof sw_lighting);

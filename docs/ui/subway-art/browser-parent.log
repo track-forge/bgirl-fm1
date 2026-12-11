@@ -1,0 +1,6 @@
+normal-1300 {"lcdFrames":400,"interval":{"n":399,"p50":64.80000001192093,"p95":106.39999997615814,"p99":108,"max":111.59999996423721},"audioLoad":{"n":27,"p50":0.03663119612068966,"p95":0.050491648706896555,"p99":0.05148168103448276,"max":0.05148168103448276},"subwayDraws":365,"uniqueGraphs":202,"scene":[0,220]}
+normal-390 {"lcdFrames":396,"interval":{"n":395,"p50":64.5,"p95":106.69999998807907,"p99":107.69999998807907,"max":108.5},"audioLoad":{"n":27,"p50":0.033661099137931035,"p95":0.042571390086206896,"p99":0.04554148706896552,"max":0.04554148706896552},"subwayDraws":364,"uniqueGraphs":206,"scene":[0,220]}
+large-1300 {"lcdFrames":396,"interval":{"n":395,"p50":64.5,"p95":106.40000003576279,"p99":107.60000002384186,"max":110},"audioLoad":{"n":27,"p50":0.034651131465517244,"p95":0.042571390086206896,"p99":0.04653151939655172,"max":0.04653151939655172},"subwayDraws":364,"uniqueGraphs":207,"scene":[0,220]}
+large-390 {"lcdFrames":398,"interval":{"n":397,"p50":64.5,"p95":106.5,"p99":107.10000002384186,"max":109.29999995231628},"audioLoad":{"n":27,"p50":0.03663119612068966,"p95":0.042571390086206896,"p99":0.04455145474137931,"max":0.04455145474137931},"subwayDraws":364,"uniqueGraphs":206,"scene":[0,220]}
+Actual Chromium USB clock START/pulses/loss/freeze/CONTINUE/restart PASS
+Panel HOME selection, transport, layout, navigation and persisted reboot PASS
