@@ -9,6 +9,13 @@
 #include "subway_art_car.h"
 #include "subway_art_stair.h"
 
+_Static_assert(sizeof sw_wall_segments + sizeof sw_wall_palette +
+               sizeof sw_column_segments + sizeof sw_column_palette +
+               sizeof sw_crown_segments + sizeof sw_crown_palette +
+               sizeof sw_car_segments + sizeof sw_car_palette +
+               sizeof sw_stair_segments + sizeof sw_stair_palette <= 192,
+               "generated subway const art table budget");
+
 enum { SW_STREET = 0, SW_PLATFORM = -1, SW_CAP = 192 };
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
        SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_INKS, SW_FILL = 128 };
