@@ -100,3 +100,74 @@ sample exact matched Q16 phases; Chromium snapshots are asynchronous windows
 from actual AudioWorklet playback. Inspect at 240×240. Host measurements do
 not establish hardware fit or deadlines. Doug's visual/listening review is
 separate from technical qualification.
+
+## Qualification results
+
+Production runtime revision: `a510907bd5df616c6769e4288163065208e3caee`;
+later provenance/evidence commits do not change firmware or harnesses.
+Exact parent: `4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3`.
+
+- [Raw qualification](subway-art/trace-renders.png): each row shows vector
+  input, service PNG, then an independent ImageMagick SVG render. Top is the
+  entire simplified concept, bottom the separate kit. Run
+  `magick -background none INPUT.svg INDEPENDENT.png` to reproduce. The model
+  did not preserve the concept's full stair/tile detail: reject it as a kit
+  source, not as a compositional reference. The sheet trace also dropped
+  some cream/pink tiles and the crown fill; its outer contours, paired
+  windows/doors, flanges and rail are distinct and remain usable.
+- [Crown extraction](subway-art/crown-comparison.png): the whole-scene trace
+  uses crop `[386,240,263,224]`, one selected path and eight landmarks; the
+  independent sheet uses crop `[693,126,313,252]`, two selected paths and the
+  same number of landmarks. Generate both with `tools/trace_subway.py` and
+  the corresponding JSON. The manual landmark pass took about a minute per
+  crop, excluding generation. Both outlines remain recognizable at 24×16,
+  but the scene's tip merged into the cream band and the vectorized stairs
+  and column ends were not isolated. The sheet has clean gutters, complete
+  separate column and stair parts, and unambiguous depth order. Neither
+  crop infers hidden geometry; the chosen path is not a semantic rig.
+- Raw sheet needs preprocessing because the bridge rejects `use`, IDs on
+  groups, and other out-of-profile details. The normalizer bakes only local
+  numeric x/y uses of declared groups (doors and windows); arbitrary
+  transforms and external references are rejected. The selected
+  paths discard gradients, matte and partial-opacity decorative effects.
+  The accepted normalized assets ran in the actual 0.0.12 engine in
+  Chromium: 2,322–43,962 opaque pixels compared per piece; mean maximum
+  channel error 7.6–15.0 versus the separately decoded SVG (not byte-exact
+  engine output). See [bridge metrics](subway-art/bridge.log).
+- Runtime evidence at actual 240×240 pixels:
+  [native NORMAL](subway-art/native-normal.png),
+  [native LARGE](subway-art/native-large.png),
+  [Chromium NORMAL](subway-art/chromium-normal.png),
+  [Chromium LARGE](subway-art/chromium-large.png),
+  [NORMAL HUD](subway-art/chromium-normal-hud.png),
+  [LARGE HUD](subway-art/chromium-large-hud.png),
+  [seed 0x106 vs 0x107](subway-art/seeds.png).
+  Native captures include 128 frames per mode at 1/8-bar increments; repeated
+  0x106 files compare byte-for-byte. Full browser script drives the real panel
+  in both presentation modes and viewport widths; train/body/platform overlap
+  and the transition contours are retained. The handrail ends in a short
+  landing cap rather than preserving the full isolated stair silhouette.
+- Mandatory shared-landing bound is `86 + 79 + 26 = 191`, below 192.
+  Platform worst case is four fixed wall operations; five times two wall
+  seams; two times eight poster operations; three times ten train
+  operations; four floor operations; three ties; three times four posts.
+  Two stairs can overlap near the street seam without the platform:
+  `86 + 2×26 = 138`. Optional street details reserve lamps and the
+  applicable stair bound. Dense native sweeps peak at 181 emitted (parent
+  183), seed 361798 / Q16 phase 184320, zero drops, both heights. For seed
+  0x106 the light peak was 6 contributors, 362 rows, 7,988 visited and blended
+  pixels, 9 band visits. A second seed increases visited/blended to 8,630,
+  still within the fixed limits.
+- V1 tables: 23 segments ×6 bytes + 5 palettes ×8 bytes = 178 bytes, capped
+  at 192 bytes. Linked host .rodata: +168 bytes, .text: −256 bytes, unchanged
+  .bss/.data; WASM +76 bytes. The host draw frame was 208 bytes on both builds,
+  candidate's out-of-line art helper added a bounded 56-byte frame. Geometry
+  storage stays 1,016 bytes, light scratch 66 bytes. Not physical measurements.
+- Five alternating exact-parent host rounds: every same-mode PCM
+  (8,388,608 bytes) and project (3,840 bytes) matched, including rerendering
+  with panel gestures and comparisons to non-SUBWAY mode. Median of round
+  standard paint p50/p95/p99 values in µs: NORMAL 89/126/193 → 86/129/163;
+  LARGE 90/125/153 → 84/131/173. The larger tail in LARGE is not uniform:
+  LARGE gesture p99 174 → 162 and median 88 → 84. Real Chromium LCD
+  cadence stays near 65 ms median; capture/telemetry are wall-clock sampled
+  and not hardware deadlines.

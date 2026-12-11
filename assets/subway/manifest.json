@@ -1,0 +1,294 @@
+{
+  "assets/subway/car.cart.json": {
+    "bytes": 578,
+    "sha256": "b7aa8a2153aa61ba25ae4d6987e557714cff5d30df966c600a1ef5343e992a83"
+  },
+  "assets/subway/car.recipe.json": {
+    "bytes": 249,
+    "sha256": "b4e7568dcfc2d8bc9d5baa443986b54ef94b53324c7f630b9d0a60f29ef0d182"
+  },
+  "assets/subway/car.svg": {
+    "bytes": 483,
+    "sha256": "f1e0ab0c78557473202318e0fbae614527acc29908ccd44234ff45bec3977671",
+    "viewBox": "0 0 98 36"
+  },
+  "assets/subway/column.cart.json": {
+    "bytes": 305,
+    "sha256": "8a5d533673a7442304778bcd2ded331f163c35916a3041b48172620b18d7d144"
+  },
+  "assets/subway/column.recipe.json": {
+    "bytes": 117,
+    "sha256": "9ab0c7bcb96dac57c4d7726b7f8b4ae85c23d6ed574293232425a7c82ceedd76"
+  },
+  "assets/subway/column.svg": {
+    "bytes": 238,
+    "sha256": "56d418c2faa1cc02fc14aac9acaa544194b359fffcba7a792f49f0c9997a7651",
+    "viewBox": "0 0 16 70"
+  },
+  "assets/subway/comparison.json": {
+    "bytes": 805,
+    "sha256": "38310d4b6d08aaf7e5461bbb74715688badb6649580f3cdcb4b7e61fb5d87f74"
+  },
+  "assets/subway/concept-crown.svg": {
+    "bytes": 165,
+    "sha256": "6ae16a13b246a001ffa4431ef04132e7b24bb5d64028f56c653a56488c25b029",
+    "viewBox": "0 0 24 16"
+  },
+  "assets/subway/concept-flat.png": {
+    "bytes": 25271,
+    "sha256": "6c11cb91cc9a805c3894160e91a1bf2e83c440cb74099652341f23079e5bf6c1",
+    "dimensions": [
+      480,
+      270
+    ]
+  },
+  "assets/subway/concept-input.png": {
+    "bytes": 493994,
+    "sha256": "9d08c63561233faab4cb7daf8d546f91b671e2e1474ea294564d35b27157ad74",
+    "dimensions": [
+      1024,
+      576
+    ]
+  },
+  "assets/subway/concept-repair-v4.png": {
+    "bytes": 2645,
+    "sha256": "290d82ae6c51a861adfe66713165d9506a6d80ac7c4693cb0fdca228fecbefdd",
+    "dimensions": [
+      480,
+      270
+    ]
+  },
+  "assets/subway/concept-repair.png": {
+    "bytes": 5765,
+    "sha256": "f7ac5b34db63790c1ecf7eddc70ef183384142fd1006d7131132e9893797ca5b",
+    "dimensions": [
+      320,
+      180
+    ]
+  },
+  "assets/subway/concept-vector-v2.json": {
+    "bytes": 786,
+    "sha256": "885453945222641023b38c4142477a380d04ee1e1de22cd6b2f41e81acf132ab"
+  },
+  "assets/subway/concept-vector-v3.json": {
+    "bytes": 714,
+    "sha256": "1ab2e61422b61af3185971bc9ac8607859fb47f8eeb126a0b121204604fdd0be"
+  },
+  "assets/subway/concept-vector-v4.json": {
+    "bytes": 908,
+    "sha256": "383b751e2df6726d8f4f84818919d37eacc0a90d93572ef1ee6fc16ef485977d"
+  },
+  "assets/subway/concept-vector-v4.png": {
+    "bytes": 26255,
+    "sha256": "d2626430d9e92e29086e5b6d87a34488d2e7bb32903a49287f892e296a8a4477",
+    "dimensions": [
+      1024,
+      1024
+    ]
+  },
+  "assets/subway/concept-vector-v4.svg": {
+    "bytes": 5306,
+    "sha256": "fa8c8bbc4c0c11446c3aa7fd123f88f683898d1ca62f9cf96d47af794355efd3",
+    "viewBox": "0 0 1024 1024"
+  },
+  "assets/subway/concept-vector.json": {
+    "bytes": 650,
+    "sha256": "1c8b860dbc212b3c943888edd29f8abcf9e45886d8aafbfed6dc9fb1be403599"
+  },
+  "assets/subway/concept.jpg": {
+    "bytes": 98996,
+    "sha256": "fd014c9c71ac52d854406dd3589a75a92e96584ab0a5ecb144b135630a3531d1",
+    "dimensions": [
+      1024,
+      576
+    ]
+  },
+  "assets/subway/concept.json": {
+    "bytes": 1137,
+    "sha256": "824187dccf750943958fcd2e0af6f687999e2f04a5d2638d90b91b8232a024cb"
+  },
+  "assets/subway/concept.txt": {
+    "bytes": 799,
+    "sha256": "3b2f3c310e9adc7cfc313f6155ead993d605e35a781b7549d40ba6f0e6622a82"
+  },
+  "assets/subway/crown.cart.json": {
+    "bytes": 218,
+    "sha256": "7bbef700545db8ea9962e71025d506de463db775f8404d1c7343733adf223378"
+  },
+  "assets/subway/crown.recipe.json": {
+    "bytes": 196,
+    "sha256": "d09498e68b3e08935e9638dedb39160b75664cbc485c606b5279d7e91aa58307"
+  },
+  "assets/subway/crown.svg": {
+    "bytes": 165,
+    "sha256": "4d791b2eecbb4c43a5a5d1bb9ede4e506ce6b6b20aca45864e81263673c3a5c1",
+    "viewBox": "0 0 24 16"
+  },
+  "assets/subway/generation.md": {
+    "bytes": 2606,
+    "sha256": "fa57cb079d29b6a5352e2fdeee19f5d628a566568a83f076bc18e33b869d1158"
+  },
+  "assets/subway/pieces.json": {
+    "bytes": 4845,
+    "sha256": "c243e4a1f137b8a53268bbf16db14429ff55b5d9c6db59099a33fc8bdc7cfb75"
+  },
+  "assets/subway/sheet-input.png": {
+    "bytes": 128373,
+    "sha256": "4fc17f3684f4c67162493f2231c7c8eafb88f4121d3ce59af17a255b4f1fc8e3",
+    "dimensions": [
+      640,
+      640
+    ]
+  },
+  "assets/subway/sheet-vector.json": {
+    "bytes": 908,
+    "sha256": "cfe2ea004b18688334a6e8125b45c46799d80643ce38cdc2866ead9d32fed30f"
+  },
+  "assets/subway/sheet-vector.png": {
+    "bytes": 55317,
+    "sha256": "f4e82397123c8ef1f9dfa0e82eea9c27e759d10eb1c337291decd4946b508f95",
+    "dimensions": [
+      1024,
+      1024
+    ]
+  },
+  "assets/subway/sheet-vector.svg": {
+    "bytes": 9557,
+    "sha256": "4efdfe20c5a063e19fabb58c267ff5c9418e4a88720b083394a6540f95239bdc",
+    "viewBox": "0 0 1024 1024"
+  },
+  "assets/subway/sheet.jpg": {
+    "bytes": 313910,
+    "sha256": "e1453eaa67e698950d2fcfc2b5e0c8d790604733ce57b86db5be1ad1fa6b3efd",
+    "dimensions": [
+      2048,
+      2048
+    ]
+  },
+  "assets/subway/sheet.json": {
+    "bytes": 889,
+    "sha256": "d14595457fa9bed6ca2510ff51d328b5b6a707bbf7f03def202b6fcf7746007e"
+  },
+  "assets/subway/sheet.txt": {
+    "bytes": 1182,
+    "sha256": "35577011deac531468fd3c64448f1a7b503305a7c9c249535b90eec0493faa66"
+  },
+  "assets/subway/stair.cart.json": {
+    "bytes": 185,
+    "sha256": "7784d4079ae83127e70b7adc4bbe5b2e6ebcfc72ad5356b84ab4083c39b7d4f2"
+  },
+  "assets/subway/stair.recipe.json": {
+    "bytes": 93,
+    "sha256": "38ed62af3b6ad83796c9692cf142e3f500ce1ffd35dcd3998d4582c17a94edf2"
+  },
+  "assets/subway/stair.svg": {
+    "bytes": 132,
+    "sha256": "079e01a6c7bf19fa7eee8846cc2c0c30a1d7759a011c50110ffa6b4240882981",
+    "viewBox": "0 0 64 94"
+  },
+  "assets/subway/wall.cart.json": {
+    "bytes": 244,
+    "sha256": "0d26440bdf7056a72947e4d3207881a5f7e17a150978b948e415cc829c9cd24e"
+  },
+  "assets/subway/wall.recipe.json": {
+    "bytes": 95,
+    "sha256": "a0957910c402a1689115d86263e44c2cf9f29c1d26573e362aaeaf5974e0a4c8"
+  },
+  "assets/subway/wall.svg": {
+    "bytes": 184,
+    "sha256": "d9ccc76fd12ecf0313135231574fa8ae23ad752c2a2110a6683fd91018573d22",
+    "viewBox": "0 0 64 36"
+  },
+  "docs/ui/subway-art/chromium-large-hud.png": {
+    "bytes": 10291,
+    "sha256": "e46a10a25c10428178e851619457daa46b93b9fe54289f09abb057e001b90f64",
+    "dimensions": [
+      720,
+      260
+    ]
+  },
+  "docs/ui/subway-art/chromium-large.png": {
+    "bytes": 49612,
+    "sha256": "b282dbc513f65af8ba9a0e355f8dfa0511b27339e80abe498676b6550ade3946",
+    "dimensions": [
+      1920,
+      520
+    ]
+  },
+  "docs/ui/subway-art/chromium-normal-hud.png": {
+    "bytes": 10333,
+    "sha256": "959f871f80babbc67a0e0e3917c7d30b561c1e7e0462d1e05f754355b46be719",
+    "dimensions": [
+      720,
+      260
+    ]
+  },
+  "docs/ui/subway-art/chromium-normal.png": {
+    "bytes": 49816,
+    "sha256": "a64da79c1b1a3de32c16bd2433b0e87bea904895be5c04849a71d3acba13ae81",
+    "dimensions": [
+      1920,
+      520
+    ]
+  },
+  "docs/ui/subway-art/crown-comparison.png": {
+    "bytes": 14338,
+    "sha256": "71e9e146a3f6f20a15c05506bb069ffdde1be1b1be764cfff22baf15490c438e",
+    "dimensions": [
+      400,
+      190
+    ]
+  },
+  "docs/ui/subway-art/native-large.png": {
+    "bytes": 49084,
+    "sha256": "80959548539df347e3be5eaef428c6a92360f41077b1e4fdc678c5765ae2bfe3",
+    "dimensions": [
+      1920,
+      520
+    ]
+  },
+  "docs/ui/subway-art/native-normal.png": {
+    "bytes": 49084,
+    "sha256": "80959548539df347e3be5eaef428c6a92360f41077b1e4fdc678c5765ae2bfe3",
+    "dimensions": [
+      1920,
+      520
+    ]
+  },
+  "docs/ui/subway-art/seeds.png": {
+    "bytes": 20042,
+    "sha256": "ec9e3e5e50b596268e7d77ed3fdd5fac2e714ce61561c9436e1c1e96fb165268",
+    "dimensions": [
+      720,
+      520
+    ]
+  },
+  "docs/ui/subway-art/trace-renders.png": {
+    "bytes": 109722,
+    "sha256": "823b81ad91c1289c5192a7162f2a7b23eaa08a8a106c120691b0abd491c725ce",
+    "dimensions": [
+      768,
+      512
+    ]
+  },
+  "felucca/firmware/src/subway_art_car.h": {
+    "bytes": 564,
+    "sha256": "6d6d6ebcfe0593d516b2615528ac92f3ae08273df74dc1ba6a6ab1c81d7b0770"
+  },
+  "felucca/firmware/src/subway_art_column.h": {
+    "bytes": 405,
+    "sha256": "6ed6af8664f98c1102e4923b6c0111b9901dad0bdcb7bbdbfd1b358a033f34a8"
+  },
+  "felucca/firmware/src/subway_art_crown.h": {
+    "bytes": 507,
+    "sha256": "b932a5766c68b8bac47b617da40b9b5fb6a6299a8ddf62e98194ecfa56f2cb7b"
+  },
+  "felucca/firmware/src/subway_art_stair.h": {
+    "bytes": 369,
+    "sha256": "f68b00537cb6df07c89bf7e34e2ee0ae5a880bf128bd3aff0b0534a9dd5734d6"
+  },
+  "felucca/firmware/src/subway_art_wall.h": {
+    "bytes": 366,
+    "sha256": "d37d79acfe3ee821bc8b5c71b011341af7f1cef6b1e0e956a7e9d2147d009e0b"
+  }
+}

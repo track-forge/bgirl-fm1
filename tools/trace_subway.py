@@ -47,7 +47,7 @@ def read_paths(source, tolerance):
     definitions = {child.get("id"): child for defs in root.findall(SVG + "defs")
                    for child in defs if child.tag == SVG + "g" and child.get("id")}
     allowed = {
-        "svg": {"viewBox", "width", "height"}, "g": {"id", "opacity"},
+        "svg": {"viewBox", "width", "height"}, "g": {"id", "opacity", "fill"},
         "path": {"d", "fill", "fill-rule", "stroke", "stroke-width", "opacity",
                  "fill-opacity", "stroke-opacity"},
         "defs": set(), "use": {"href", "x", "y"},

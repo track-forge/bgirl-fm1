@@ -1,0 +1,41 @@
+Light masks large=0 themes=12 platform=227155 street=199466 edge=1 cross_band=1
+Untouched HOME 0 large=0 hash=135cd6c6
+Untouched HOME 1 large=0 hash=a564f00c
+Untouched HOME 2 large=0 hash=89988743
+Untouched HOME 3 large=0 hash=b0bcf9c0
+Untouched HOME 4 large=0 hash=9fc3f6d5
+normal-00-street phase=0 hash=cacd6a59
+normal-01-down-entry phase=163840 hash=76e48822
+normal-02-down-exit phase=229376 hash=7f721f48
+normal-03-platform phase=262144 hash=b7156de4
+normal-04-train-a phase=327680 hash=c4ec53ac
+normal-05-train-b phase=344064 hash=fe9a3bdb
+normal-06-train-c phase=458752 hash=acd383af
+normal-07-up-entry phase=819200 hash=876d0c78
+normal-08-up-exit phase=884736 hash=7548b28f
+normal-09-street-return phase=917504 hash=996aee20
+capture: normal y=0 height=220 seed=262 step=8192 Q16 bars
+Review case seed=361798 phase=182598 height=220 emitted=174 clipped=56 dropped=0
+Transition sweep height=220 emitted=183 dropped=0
+Light masks large=1 themes=12 platform=227155 street=199466 edge=1 cross_band=1
+Untouched HOME 0 large=1 hash=1142647e
+Untouched HOME 1 large=1 hash=81bc7a55
+Untouched HOME 2 large=1 hash=3e24caf6
+Untouched HOME 3 large=1 hash=005552a3
+Untouched HOME 4 large=1 hash=28e88ad9
+large-00-street phase=0 hash=cacd6a59
+large-01-down-entry phase=163840 hash=76e48822
+large-02-down-exit phase=229376 hash=7f721f48
+large-03-platform phase=262144 hash=b7156de4
+large-04-train-a phase=327680 hash=c4ec53ac
+large-05-train-b phase=344064 hash=fe9a3bdb
+large-06-train-c phase=458752 hash=acd383af
+large-07-up-entry phase=819200 hash=876d0c78
+large-08-up-exit phase=884736 hash=7548b28f
+large-09-street-return phase=917504 hash=996aee20
+capture: large y=0 height=220 seed=262 step=8192 Q16 bars
+Review case seed=361798 phase=182598 height=220 emitted=174 clipped=56 dropped=0
+Transition sweep height=220 emitted=183 dropped=0
+Geometry maxima: cells=33 band submissions (capture seed)=161 dropped=0
+Light peak contributors=6 visited=7988 blended=7988 rows=362 band-visits=9 scratch=66
+Native RGB565 PASS requested=261 storage-cap=192 emitted=183 geometry=1016 state=24
