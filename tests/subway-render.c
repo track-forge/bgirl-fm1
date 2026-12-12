@@ -62,7 +62,7 @@ static void check_attachments(int h)
                     if (s.x >= 0 && s.xx < 240 && s.yy < h) {
                         if (abs(s.y-p.yy) > 1 || s.yy != 78*h/100) {
                             fprintf(stderr,"Pier shoe attachment failure: shaft=%d shoe=%d floor=%d\n",
-                                    p.yy,s.y,s.yy);
+                                    p.yy,s.y,78*h/100);
                             exit(1);
                         }
                         assert(s.x < p.x && p.x < s.xx);
@@ -168,6 +168,35 @@ static void check_geometry(uint32_t phase)
                 subway_seed,phase,sw_geometry.dropped,graph_h());
     assert(!sw_geometry.dropped);
     assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+}
+#endif
+
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+static void check_rendered_contacts(void)
+{
+    /* Mid-bay frames place the witnesses below the sign and leave at
+     * least one support clear of the stair mask. Sample RGB565 after
+     * light replay and all foreground layers, not just queued geometry. */
+    unsigned visible = 0;
+    observe_geometry = 1;
+    for (unsigned frame = 0; frame < 8; frame++) {
+        observations = 0;
+        ui.force = 1;
+        subway_frame(15*SW_BAR + frame*8192,0x106);
+        for (unsigned j = 0; j < observations; j++) {
+            observed_rect a = observed[j];
+            if (a.kind != SW_OBS_SHOE || a.x < 0 || a.xx >= 240 ||
+                a.yy+1 >= (int)graph_h()) continue;
+            int x = a.x+2, row = graph_y()+a.yy;
+            uint16_t shoe = swap16(host_screen[row*240+x]);
+            uint16_t walk = swap16(host_screen[(row+1)*240+x]);
+            if (shoe == 0x548f && walk == 0x3a8c)
+                visible++;
+        }
+    }
+    observe_geometry = 0;
+    assert(visible >= 8);
+    printf("Unoccluded RGB565 shoe/walk samples height=%u count=%u\n",graph_h(),visible);
 }
 #endif
 
@@ -687,6 +716,9 @@ int main(int argc, char **argv)
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+        check_rendered_contacts();
+#endif
         check_section_accent(argv[1],large);
     }
 #ifndef BGIRL_PARENT_SUBWAY
