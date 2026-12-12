@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const seed = Number(process.env.BGIRL_VISUAL_SEED || 0x106);
 const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
+const sparse = process.env.BGIRL_SUBWAY_SPARSE === '1';
 const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
 const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
 const distribution = samples => {
@@ -124,6 +125,9 @@ const distribution = samples => {
         if (viewport) {
           const frozen = await graph(0,220);
           await capture(name+'-before-speed');
+          await page.setViewportSize({width:width === 390 ? 1300 : 390,height:1000});
+          assert.equal(await graph(0,220),frozen);
+          await page.setViewportSize({width,height:width===390?844:1000});
           await turn('KNOB 2',1); await turn('KNOB 3',-1); await turn('KNOB 4',1);
           assert.equal(await graph(0,220),frozen);
           await turn('KNOB 1',1);
@@ -167,9 +171,11 @@ const distribution = samples => {
           {
             const phase = (end[26]&0x3fffff)/65536;
             const frame = `${name}-frames/${String(series.length).padStart(3,'0')}.png`;
-            fs.mkdirSync(`${out}/${name}-frames`,{recursive:true});
-            await capture(frame.slice(0,-4),[y,h]);
-            series.push({frame,phase,ms:Date.now()-firstTime,paint:end[27]});
+            if (!sparse) {
+              fs.mkdirSync(`${out}/${name}-frames`,{recursive:true});
+              await capture(frame.slice(0,-4),[y,h]);
+            }
+            series.push({frame:sparse ? undefined : frame,phase,ms:Date.now()-firstTime,paint:end[27]});
             for (const [at,stage] of milestones) {
               if (phase>=at && phase<at+.4 && !captures.has(stage)) {
                 await capture(`${name}-${stage}-${phase.toFixed(3)}`);

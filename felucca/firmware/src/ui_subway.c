@@ -5,7 +5,7 @@
 #include "../../../lib/cyberart-fm1-adapter/native.h"
 #include "subway_art_wall.h"
 #include "subway_art_column.h"
-#include "subway_art_crown.h"
+#include "subway_art_catalog.h"
 #include "subway_art_car.h"
 #include "subway_art_stair.h"
 #include "subway_art_pier.h"
@@ -32,7 +32,7 @@ enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
        SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_INKS, SW_FILL = 128 };
 enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32,
        SW_STAIR_STROKES = 8*3 + NELEM(sw_stair_segments), SW_LAMP_STROKES = 9,
-       SW_CURB_STROKES = 8, SW_TAG_STROKES = NELEM(sw_crown_segments) };
+       SW_CURB_STROKES = 8 };
 typedef struct {
     sw_place place, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
@@ -224,17 +224,31 @@ static void sw_art(const cfa_recipe *recipe, int x, int y, int direction,
     }
 }
 
-static void sw_poster(int x, int y, uint32_t detail)
+typedef struct {
+    uint8_t bay, variant, accent;
+} sw_cast;
+
+static struct {
+    uint32_t seed;
+    uint8_t ready;
+    sw_cast platform, street;
+} sw_posters;
+
+static sw_cast sw_cast_poster(sw_place place, const cfa_mount_slot *slot)
 {
-    const uint8_t inks[] = {0,detail & 8 ? SW_TAG : SW_LIGHT,SW_STEEL,SW_RAIL};
-    sw_fill(x-2,y-2,x+26,y+18,SW_SHADOW);
-    sw_art(&sw_crown_recipe,x,y,1,inks);
+    /* Salts own three independent choices. Four authored facade/wall bays
+     * repeat every 16 bars; the selected bay is the stable wrapped key. */
+    unsigned bay = sw_detail(place,0,1,83) & 3;
+    unsigned variant = sw_detail(place,bay,4,307) % slot->count;
+    return (sw_cast){bay,variant,(sw_detail(place,0,1,389) & 8) ? SW_TAG : SW_LIGHT};
 }
 
-static void sw_tag(int x, int y)
+static void sw_draw_poster(int x, int y, const cfa_mount_slot *slot, sw_cast cast)
 {
-    const uint8_t inks[] = {0,SW_TAG,SW_LIGHT,SW_RAIL};
-    sw_art(&sw_crown_recipe,x,y-16,1,inks);
+    const int8_t *frame = slot->mount->frame;
+    const uint8_t inks[] = {0,cast.accent,SW_STEEL,SW_RAIL};
+    sw_fill(x+frame[0],y+frame[1],x+frame[2],y+frame[3],SW_SHADOW);
+    sw_art(slot->variants[cast.variant],x,y,1,inks);
 }
 
 static int sw_train_x(uint32_t phase)
@@ -260,9 +274,8 @@ static void sw_platform(uint32_t phase, int y)
         sw_art(&sw_wall_recipe,x,y+9,1,tile_ink);
         int poster = x+21+(int)((detail>>5)&15);
         /* One poster per repeating four-bay run; at most two are in view. */
-        uint32_t motif = sw_detail(SW_PLATFORM,0,1,83);
-        if ((bay.cell & 3) == (int)(motif & 3))
-            sw_poster(poster,y+19,sw_detail(SW_PLATFORM,bay.cell,4,61));
+        if ((bay.cell & 3) == sw_posters.platform.bay)
+            sw_draw_poster(poster,y+19,&sw_slot_platform,sw_posters.platform);
     }
     sw_lighting.before[0] = sw_geometry.count;
     sw_lighting.platform_top = y+6 > 0 ? sw_screen_y(y+6) : 0;
@@ -367,11 +380,14 @@ static void sw_street(uint32_t phase, int y)
         int x = p.x;
         uint32_t detail = sw_detail(SW_STREET,p.cell,4,0);
         int roof = 23+(int)((detail>>3)&15), right = x+55+(int)((detail>>9)&7);
+        int poster_wall = (p.cell & 3) == sw_posters.street.bay;
+        /* Reserve a solid inset above the awning and left of the second window. */
+        if (poster_wall && roof > 25) roof = 25;
         sw_fill(x,y+roof,right,y+SW_FLOOR,SW_SHADOW);
         sw_line(x,y+roof,right,y+roof,SW_BRICK);
 
         sw_line(right,y+roof,right+4,y+roof+4,SW_BRICK);
-        for (int n = 0; n < 2; n++) {
+        for (int n = poster_wall; n < 2; n++) {
             int w = x+11+n*26;
             sw_fill(w,y+roof+6,w+7,y+roof+12,SW_RAIL);
         }
@@ -386,9 +402,9 @@ static void sw_street_details(uint32_t phase, int y, unsigned limit)
 {
     if (y >= 100 || y + 93 < 0) return;
     for (sw_strip p = sw_first(phase * 16u >> 16,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
-        uint32_t detail = sw_detail(SW_STREET,p.cell,4,0);
-        if ((detail & 3) == 2 && sw_geometry.count + SW_TAG_STROKES <= limit)
-            sw_tag(p.x+52,y+70);
+        if ((p.cell & 3) == sw_posters.street.bay &&
+            sw_geometry.count + sw_poster_max_strokes <= limit)
+            sw_draw_poster(p.x+5,y+29,&sw_slot_street,sw_posters.street);
     }
     for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.cell++, p.x += 96) {
         sw_geometry.cells++;
@@ -527,6 +543,12 @@ static void sw_stairs(int x, sw_place from, sw_place to, int eye)
 
 static void sw_scene(uint32_t phase, int h, sw_route route)
 {
+    if (!sw_posters.ready || sw_posters.seed != subway_seed) {
+        sw_posters.seed = subway_seed;
+        sw_posters.platform = sw_cast_poster(SW_PLATFORM,&sw_slot_platform);
+        sw_posters.street = sw_cast_poster(SW_STREET,&sw_slot_street);
+        sw_posters.ready = 1;
+    }
     int eye = sw_eye(route), walk = phase * SW_WALK >> 16;
     uint32_t local = phase & (16u*SW_BAR-1);
     /* District changes at platform midpoints, where the upper floor is out
@@ -546,7 +568,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
      * The street details are vertically separate from the platform. */
     enum {
         SW_PLATFORM_STROKES = 4 + 5*NELEM(sw_wall_segments) +
-            2*(1 + NELEM(sw_crown_segments)) + 3*(1 + NELEM(sw_car_segments)) +
+            2*sw_poster_max_strokes + 3*(1 + NELEM(sw_car_segments)) +
             4 + 3 + 3*(1 + NELEM(sw_column_segments))
     };
     _Static_assert(86 + SW_PLATFORM_STROKES + SW_STAIR_STROKES <= SW_CAP,

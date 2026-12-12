@@ -8,17 +8,26 @@ base=de8787ef16c3818ed81aed0a2d51a8cf40d47774
 lighting=''
 negative_control=''
 route_profile=''
+parent_route_place=''
+paint_gate=0
 comparison_mode=${3:-}
 unset BGIRL_SUBWAY_GESTURES
 if [ "$comparison_mode" = --lighting ]; then
     base=8a39ef07cac8c7fe985650b998b0522435011770
     lighting=-DSUBWAY_LIGHTING_COMPARE
-elif [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
+elif [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ] ||
+     [ "$comparison_mode" = --posters ]; then
+    paint_gate=1
     base=4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3
     lighting=-DSUBWAY_LIGHTING_COMPARE
     if [ "$comparison_mode" = --waterfront ]; then
         base=aa0268130312f1576199c06da9616d6442729ebf
         route_profile=-DSUBWAY_WATERFRONT_COMPARE
+    fi
+    if [ "$comparison_mode" = --posters ]; then
+        base=8ddba226c233d396673c34e1d5a95f4dda10ded0
+        route_profile=-DSUBWAY_WATERFRONT_COMPARE
+        parent_route_place=-DSUBWAY_ROUTE_PLACE
     fi
     if [ "${4:-}" = --paint-negative-control ]; then
         negative_control=-DBGIRL_PAINT_NEGATIVE_CONTROL
@@ -35,6 +44,10 @@ test "$parent" != "$candidate"
 test "$(git -C "$parent" rev-parse HEAD)" = "$base"
 test -z "$(git -C "$parent" status --porcelain --untracked-files=no)"
 test -z "$(git status --porcelain --untracked-files=no)"
+if [ "$comparison_mode" = --posters ]; then
+    test -z "$(git -C "$parent" status --porcelain)"
+    test -z "$(git status --porcelain)"
+fi
 if [ -n "$lighting" ]; then git merge-base --is-ancestor "$base" HEAD; fi
 for variant in parent candidate; do
     root=$candidate
@@ -45,7 +58,7 @@ for variant in parent candidate; do
         if [ -z "$lighting" ]; then viewport=''; fi
         root=$parent
         paint_probe=''
-        route_place=''
+        route_place=$parent_route_place
     fi
     # cost.c includes the selected tree's harness via -Itests, whose
     # quoted paths then resolve the selected tree's own firmware.
@@ -62,7 +75,7 @@ if [ -n "$lighting" ]; then rounds=5; fi
 run_cost() {
     name=$1
     shift
-    if [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
+    if [ "$paint_gate" = 1 ]; then
         log="$out/round-$round-$name.log"
         "$@" >"$log"
         cat "$log"
@@ -112,6 +125,6 @@ done
 size -A "$out/parent" "$out/candidate" | awk '$1 ~ /^\.(text|data|bss|rodata)$/ || $0 ~ /file format/'
 wc -c "$parent/felucca/build/emu/felucca.wasm" "$candidate/felucca/build/emu/felucca.wasm"
 
-if [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ]; then
+if [ "$paint_gate" = 1 ]; then
     python3 tests/subway-paint-gate.py "$out"
 fi

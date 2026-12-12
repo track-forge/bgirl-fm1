@@ -10,7 +10,8 @@ esac
 art=assets/subway
 adapter=lib/cyberart-fm1-adapter
 python3 tools/trace_subway.py $mode "$art/pieces.json"
-for piece in wall column crown car stair pier skyline plinth; do
+pieces=$(node -e 'console.log(require("./" + process.argv[1]).map(piece => piece.id).join(" "))' "$art/pieces.json")
+for piece in $pieces; do
     node --input-type=module - "$art/$piece" <<'JS'
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -22,3 +23,5 @@ JS
     node "$adapter/export.mjs" $mode "$art/$piece.recipe.json" \
         "felucca/firmware/src/subway_art_$piece.h" "sw_$piece"
 done
+node "$adapter/export-catalog.mjs" $mode "$art/catalog.json" \
+    "felucca/firmware/src/subway_art_catalog.h" sw subway_art_
