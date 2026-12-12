@@ -12,7 +12,7 @@ cc -O1 -w -ffp-contract=off -DFELUCCA_VERSION='"1.8.1"' \
 felucca/build/host/stage_full_render "$stage_out"
 python3 felucca/tests/ui_render.py "$stage_out"
 mkdir -p "$stage_out/subway/ppm"
-cc -O1 -w -ffp-contract=off -DFELUCCA_VERSION='"1.8.1"' \
+cc -DBGIRL_SUBWAY_SPATIAL_TEST -O1 -w -ffp-contract=off -DFELUCCA_VERSION='"1.8.1"' \
  -Ifelucca/firmware/hal -Ifelucca/firmware/bsp/chip \
  -Ifelucca/firmware/bsp/boards/fm1 -Ifelucca/build/gen \
  -Ifelucca/firmware/src -Ifelucca/tests \

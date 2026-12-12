@@ -3,6 +3,103 @@
 #define BGIRL_STAGE_RENDER_MAIN stage_full_main
 #include "stage-full-render.c"
 
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+typedef struct { int kind, id, x, y, xx, yy; } observed_rect;
+static observed_rect observed[48];
+static unsigned observations;
+static int observe_geometry;
+
+static void sw_observe_rect(int kind, int id, int x, int y, int xx, int yy)
+{
+    if (!observe_geometry) return;
+    assert(observations < NELEM(observed));
+    observed[observations++] = (observed_rect){kind,id,x,y,xx,yy};
+}
+
+static observed_rect witness(unsigned start, int kind, int id)
+{
+    for (unsigned i = start; i < observations; i++)
+        if (observed[i].kind == kind && observed[i].id == id)
+            return observed[i];
+    fprintf(stderr,"Missing spatial witness kind=%d id=%d\n",kind,id);
+    abort();
+}
+
+static void check_attachments(int h)
+{
+    unsigned posters = 0, piers = 0, motion = 0;
+    observe_geometry = 1;
+    subway_seed = 0x106;
+    const unsigned bars[] = {0,5,15,31,32};
+    for (unsigned k = 0; k < NELEM(bars); k++) {
+        observed_rect previous = {0};
+        int has_previous = 0;
+        for (unsigned t = 0; t < 8; t++) {
+            uint32_t phase = (bars[k]*SW_BAR+t*4097) & (SW_LOOP-1);
+            observations = 0;
+            sw_scene(phase,h,sw_journey(phase));
+            for (unsigned i = 0; i < observations; i++) {
+                observed_rect a = observed[i];
+                if (a.kind == SW_OBS_FACE && a.x >= 0 && a.xx < 240) {
+                    observed_rect f = witness(i,SW_OBS_FRAME,a.id);
+                    observed_rect m = witness(i,SW_OBS_MOTIF,a.id);
+                    assert(f.x >= a.x && f.xx <= a.xx && f.y >= a.y && f.yy <= a.yy);
+                    assert(m.x > f.x && m.xx < f.xx && m.y > f.y && m.yy < f.yy);
+                    if (has_previous && abs(a.x-previous.x) < 16) {
+                        assert(f.x-previous.xx == a.x-previous.x);
+                        assert(m.x-previous.yy == a.x-previous.x);
+                        motion++;
+                    }
+                    previous = (observed_rect){.x=a.x,.xx=f.x,.yy=m.x};
+                    has_previous = 1;
+                    posters++;
+                }
+                if (a.kind == SW_OBS_DECK) {
+                    observed_rect b = witness(i,SW_OBS_BRACE,a.id);
+                    observed_rect p = witness(i,SW_OBS_PIER,a.id);
+                    observed_rect s = witness(i,SW_OBS_SHOE,a.id);
+                    assert(b.x == p.x && b.y == p.y && b.xx == a.xx && b.yy == a.y);
+                    if (s.x >= 0 && s.xx < 240 && s.yy < h) {
+                        if (abs(s.y-p.yy) > 1 || s.yy != 78*h/100) {
+                            fprintf(stderr,"Pier shoe attachment failure: shaft=%d shoe=%d floor=%d\n",
+                                    p.yy,s.y,78*h/100);
+                            exit(1);
+                        }
+                        assert(s.x < p.x && p.x < s.xx);
+                        piers++;
+                    }
+                }
+            }
+        }
+    }
+    unsigned stairs = 0;
+    for (unsigned e = 0; e < NELEM(sw_edges); e++) {
+        unsigned bar = sw_edges[e].bar;
+        for (unsigned step = 0; step <= 2; step++) {
+            unsigned phase = (bar+step)*SW_BAR - (step == 2);
+            observations = 0;
+            sw_scene(phase,h,sw_journey(phase));
+            int x = step == 0 ? 120 : step == 1 ? 88 : 57;
+            observed_rect l = witness(0,SW_OBS_LANDING,x);
+            observed_rect first = witness(0,SW_OBS_TREAD,x);
+            observed_rect last = first;
+            for (unsigned i = 0; i < observations; i++)
+                if (observed[i].kind == SW_OBS_TREAD && observed[i].id == x)
+                    last = observed[i];
+            assert(first.x == l.x && first.y == l.y);
+            assert(last.xx == l.xx && last.yy == l.yy);
+            assert(l.y == (78 + (sw_edges[e].from == SW_PLATFORM ? 94 : 0)
+                          - sw_eye(sw_journey(phase)))*h/100);
+            stairs++;
+        }
+    }
+    assert(stairs == 12);
+    observe_geometry = 0;
+    assert(posters && piers && motion);
+    printf("Spatial witnesses height=%d posters=%u piers=%u co-motion=%u\n",h,posters,piers,motion);
+}
+#endif
+
 static uint32_t graph_hash(void)
 {
     return fnv(2166136261u,host_screen + graph_y()*240,graph_h()*240*sizeof(uint16_t));
@@ -71,6 +168,95 @@ static void check_geometry(uint32_t phase)
                 subway_seed,phase,sw_geometry.dropped,graph_h());
     assert(!sw_geometry.dropped);
     assert(sw_geometry.attempted == sw_geometry.count + sw_geometry.clipped);
+}
+#endif
+
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+static uint16_t contact_pixel(int x, int y)
+{
+    return swap16(host_screen[(graph_y()+y)*240+x]);
+}
+
+static void check_rendered_upper_joints(void)
+{
+    const uint16_t steel = 0x548f, shadow = 0x1928;
+    unsigned checked = 0, moving_eye = 0;
+    int previous_id = 0, previous_x = -1, moved = 0;
+    observe_geometry = 1;
+    /* Include the visible end of the ascent and several level waterfront
+     * bays. Locate piers with witnesses, but test the composited LCD. */
+    for (unsigned frame = 0; frame < 24; frame++) {
+        uint32_t phase = 13*SW_BAR + frame*8192;
+        int eye = sw_eye(sw_journey(phase));
+        observations = 0;
+        ui.force = 1;
+        subway_frame(phase,0x106);
+        int first = 1;
+        for (unsigned j = 0; j < observations; j++) {
+            observed_rect p = observed[j];
+            if (p.kind != SW_OBS_PIER || p.x < 11 || p.x+20 >= 240 || p.y < 0)
+                continue;
+            /* Probe within the cap and shaft, not at the shared endpoint. */
+            int cap = (23-eye)*(int)graph_h()/100;
+            int shaft = (28-eye)*(int)graph_h()/100;
+            if (cap <= p.y || shaft >= (int)graph_h()) continue;
+            /* Reject foreground occlusion with endpoint inks. Require an
+             * adjacent open bay, so a solid foreground cannot pass. */
+            if (contact_pixel(p.x,cap) != steel ||
+                contact_pixel(p.x,shaft) != shadow ||
+                contact_pixel(p.x-7,shaft) != steel ||
+                contact_pixel(p.x+20,shaft) == steel ||
+                contact_pixel(p.x+20,shaft) == shadow) continue;
+            for (int row = cap; row <= shaft; row++) {
+                uint16_t center = contact_pixel(p.x,row);
+                if ((center != steel && center != shadow) ||
+                    contact_pixel(p.x-7,row) != steel) {
+                    fprintf(stderr,"Pier upper joint raster gap: phase=%u eye=%d x=%d row=%d\n",
+                            phase,eye,p.x,row);
+                    exit(1);
+                }
+            }
+            moving_eye += eye != 0;
+            if (first) {
+                moved |= previous_x >= 0 && p.id == previous_id && p.x != previous_x;
+                previous_id = p.id;
+                previous_x = p.x;
+                first = 0;
+            }
+            checked++;
+        }
+    }
+    observe_geometry = 0;
+    assert(checked >= 8 && moving_eye && checked > moving_eye && moved);
+    printf("Continuous RGB565 upper pier joints height=%u count=%u shifting-eye=%u\n",
+           graph_h(),checked,moving_eye);
+}
+
+static void check_rendered_contacts(void)
+{
+    /* Mid-bay frames place the witnesses below the sign and leave at
+     * least one support clear of the stair mask. Sample RGB565 after
+     * light replay and all foreground layers, not just queued geometry. */
+    unsigned visible = 0;
+    observe_geometry = 1;
+    for (unsigned frame = 0; frame < 8; frame++) {
+        observations = 0;
+        ui.force = 1;
+        subway_frame(15*SW_BAR + frame*8192,0x106);
+        for (unsigned j = 0; j < observations; j++) {
+            observed_rect a = observed[j];
+            if (a.kind != SW_OBS_SHOE || a.x < 0 || a.xx >= 240 ||
+                a.yy+1 >= (int)graph_h()) continue;
+            int x = a.x+2, row = graph_y()+a.yy;
+            uint16_t shoe = swap16(host_screen[row*240+x]);
+            uint16_t walk = swap16(host_screen[(row+1)*240+x]);
+            if (shoe == 0x548f && walk == 0x3a8c)
+                visible++;
+        }
+    }
+    observe_geometry = 0;
+    assert(visible >= 8);
+    printf("Unoccluded RGB565 shoe/walk samples height=%u count=%u\n",graph_h(),visible);
 }
 #endif
 
@@ -422,6 +608,10 @@ static void check_light_pixels(int large)
 
 int main(int argc, char **argv)
 {
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+    check_attachments(220);
+    check_attachments(102);
+#endif
     assert(argc == 2);
     const uint32_t phases[] = {0,2*65536+32768,3*65536+32768,4*65536,5*65536,
         5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536,15*65536,16*65536,17*65536,
@@ -586,6 +776,10 @@ int main(int argc, char **argv)
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+        check_rendered_contacts();
+        check_rendered_upper_joints();
+#endif
         check_section_accent(argv[1],large);
     }
 #ifndef BGIRL_PARENT_SUBWAY

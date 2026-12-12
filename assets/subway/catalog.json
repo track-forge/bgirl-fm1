@@ -185,7 +185,18 @@
       "scale": 1,
       "family": "poster",
       "surface": "wall_mounted",
-      "palette": "accent"
+      "palette": "accent",
+      "parent": "tile_bay",
+      "rect": [
+        17,
+        14,
+        48,
+        39
+      ],
+      "origin": [
+        20,
+        17
+      ]
     },
     {
       "id": "street",
@@ -194,7 +205,40 @@
       "scale": 1,
       "family": "poster",
       "surface": "wall_mounted",
-      "palette": "accent"
+      "palette": "accent",
+      "parent": "frontage",
+      "rect": [
+        3,
+        26,
+        34,
+        48
+      ],
+      "origin": [
+        6,
+        29
+      ]
+    }
+  ],
+  "parents": [
+    {
+      "id": "tile_bay",
+      "surface": "wall_mounted",
+      "bounds": [
+        0,
+        6,
+        63,
+        63
+      ]
+    },
+    {
+      "id": "frontage",
+      "surface": "wall_mounted",
+      "bounds": [
+        0,
+        23,
+        63,
+        78
+      ]
     }
   ]
 }
