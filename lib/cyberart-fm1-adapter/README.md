@@ -97,3 +97,22 @@ Submit lights between the receiving scene art and its foreground occluders.
 and optional vertical bounds. The SUBWAY native consumer clips the same
 coverage to the existing RGB565 bands and composites directly into them;
 the adapter owns neither buffers nor world placement, theme, or layer order.
+
+## Static mount catalog (v1)
+
+This companion to the line recipe format does not clear the scene or apply
+phase/beat roles. Assets identify static recipes, their logical bounds, family,
+surface and palette, with hashed provenance. Props own a front-facing
+top-left anchor, a frame and inset content box, compatible layer/tags, admitted
+scale and worst-case geometry and storage budgets. Slot definitions reference
+a compatible mount and select from its family. World position, occupancy,
+palette colors, occlusion and casting are the consumer's responsibility.
+
+The supported profile is `static-line-1x`: integer logical coordinates and
+positive one-pixel strokes, one backing fill, no arbitrary stretch, and opaque
+strokes over a transparent asset background. Provide a safe surface in the
+scene; the native projector or Canvas caller clips at the viewport.
+`qualifyCatalog` returns compatible variants in stable ID order. The export
+command verifies referenced hashes and emits shared pointers to existing V1
+C tables; `paintMount` interprets the same qualified record on an already
+positioned Canvas without clearing it. No JSON or SVG is run by firmware.

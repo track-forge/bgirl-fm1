@@ -22,7 +22,7 @@ separately installed and licensed, not vendored or relicensed here.
 |---|---:|---|---|
 | wall | 64×36 | Top left of 64-unit bay; fixed repeating width; above platform wash | Two broad tile zones and horizontal trim |
 | column | 16×70 | 5 units before fixture x, y+10; foreground after train and wash | Solid navy center and original light receiver |
-| crown | 24×16 | Top left of poster or 16 units above street tag baseline; stable seed-dependent accent/bay | Dark poster backing; no model lettering |
+| crown | 24×16 | Top left of shared platform or street poster; stable seed-dependent accent/bay | Dark poster backing; no model lettering |
 | car | 98×36 | Car roof origin at y+34; 104-unit stride, at most three cars | Body and warm LCD-readable window fills anchored by traced lintels |
 | stair | 64×94 | Top landing minus 16 nominal y units; x reflected for descent | Tread/riser grid and dark occlusion remain coupled to route rise |
 
@@ -292,3 +292,43 @@ Run the same byte comparison and alternating paint gate using
 SUBWAY measurement asserts the paint schedule visited all 32 bars, including
 the paired gesture workload. These are host/browser bounds, not device fit,
 and sampled AudioWorklet load cannot establish deadline misses.
+
+## Reusable posters (#120)
+
+The platform wall and an opaque street facade share the 24×16 poster content
+box and navy backing (-2,-2)–(26,18). The street mount replaces the old tag
+and reserves a wall inset above storefronts, away from the second window;
+the existing stair mask still occludes the wall. The platform retains one
+eligible bay in each repeating four. The fixed 1× logical scale projects to
+the existing scene band; stroke thickness remains one LCD pixel.
+
+`catalog.json` qualifies the crown, record and bolt together (7 segments
+each, 150 bytes including RGB565 recipe palettes; one fill per instance).
+Place-specific visual hash salts select an occupied bay, a stable family
+index and a place accent; selection is cached only until the visual seed
+changes. It neither persists nor affects musical RNG. The wrapped bay is
+the same landmark on a revisit, including between the two platform visits.
+The platform bound remains 79, so the mandatory shared landing is
+86+79+26=191 (street) or 85+79+26=190 (waterfront). Optional street work
+admits the backing and all lines together after reserving lamps and stairs.
+
+Add or replace a design by retaining its original and trace, adding viewBox,
+crop and contour landmarks in `pieces.json`, regenerating the normalized SVG
+and qualifying its static Cyberart cart (see above), then generating the
+recipe/native tables. Add the stable asset ID to `catalog.json` with the same
+family/surface/palette and 24×16 bounds and hash all provenance files including
+the new recipe. Run `tools/subway_art.sh` and `--check` after catalog hashes
+are in place. The script reads piece IDs from the manifest; no scene edits
+are needed. A fourth seven-line design exceeds the current 150-byte family
+budget: substitute or simplify designs, or deliberately qualify a new budget
+before changing it. Sorting IDs insulates casting from manifest ordering;
+replacing the membership can intentionally change which content a seed casts.
+
+Use the commands above with `tests/subway-cost.sh PARENT OUT --posters`,
+pinned to `8ddba226c233d396673c34e1d5a95f4dda10ded0` in its own clean tree;
+run the separate negative control with `--paint-negative-control`. Both
+trees use the place ABI and long profile. For modest capture size use
+`BGIRL_NATIVE_SUBWAY_SPARSE=1` and `BGIRL_SUBWAY_SPARSE=1`; use seeds
+0x106 (record/crown), 0x107 (crown/record), and 0x10a (bolt/bolt), in street /
+platform order. Replay 0x106 from a fresh launch. The native capture is fixed
+phase; compare the browser's stopped frames, not asynchronous moving samples.

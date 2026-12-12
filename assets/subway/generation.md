@@ -40,3 +40,25 @@ retained as explicit variants, not substituted original raster.
 The vector service did not publish the artwork socially. Job receipts store
 only selected identifiers, workflow versions, bindings, seeds where exposed
 and requested credits (not transfer URLs or credentials).
+
+## Poster family (#120)
+
+The previous generated crown is unchanged. Separate original vinyl-record
+and lightning-bolt graphics used FLUX.2 [klein] at 576×384; prompts,
+unaltered JPEGs, private job/output identifiers and charged credits are
+retained under `posters/`. Two raster jobs and two Unlimited SVG jobs each
+reserved one credit (**4 of 16**); no social posts. The vector inputs are
+288×192 six-color ImageMagick RGB PNGs (see command below); they were registered
+as owned ready assets before each 30000-token vector job. Retain the PNG
+and SVG from each output ID, not a newly generated approximation.
+
+```sh
+magick posters/record.jpg -resize 288x192 -colors 6 PNG24:posters/record-vector-input.png
+```
+
+Both accepted SVGs use a centered 1024×683 art area in square output. The
+record uses six perimeter chords and one center label chord; at this scale
+the separate spindle dot, edge marks and matte are discarded. The bolt keeps
+seven contour edges. The matte/background is not a native layer: only the
+selected opaque line role enters the recipe. Offline contour trials were
+discarded in favor of the successfully qualified service SVGs.
