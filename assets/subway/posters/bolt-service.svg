@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background">
+    <path d="M2 173H1022V851H2Z" fill="#c4b6fa" stroke="#777" stroke-width="3"/>
+  </g>
+  <g id="lightning-bolt">
+    <path d="M473 231H658L533 410H708L402 805 496 500H339Z" fill="#000"/>
+  </g>
+</svg>

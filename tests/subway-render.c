@@ -435,6 +435,7 @@ int main(int argc, char **argv)
     const char *capture = getenv("BGIRL_NATIVE_SUBWAY_SEQUENCE");
     unsigned capture_seed = capture ? (unsigned)strtoul(capture,NULL,0) : 0x106;
     if (!capture_seed) capture_seed = 0x106;
+    int sparse = getenv("BGIRL_NATIVE_SUBWAY_SPARSE") != NULL;
 #ifndef BGIRL_PARENT_SUBWAY
     unsigned max_cells = 0, max_submissions = 0;
     uint32_t peak_seed = 0, peak_phase = 0;
@@ -470,9 +471,25 @@ int main(int argc, char **argv)
         ui_home_view = HV_SUBWAY;
         ui_prefs = large ? PREF_LARGE : 0;
         song.playing = 1;
+#ifndef BGIRL_PARENT_SUBWAY
+        assert(sw_slot_street.mount == sw_slot_platform.mount);
+        assert(sw_slot_street.variants == sw_slot_platform.variants);
+        (void)subway_frame(0,0x10a);
+        assert(sw_posters.street.variant == sw_posters.platform.variant);
+        assert(sw_posters.street.variant == 0);
+        const sw_cast street = sw_posters.street, platform = sw_posters.platform;
+        (void)subway_frame(20*SW_BAR,0x10a);
+        assert(!memcmp(&sw_posters.street,&street,sizeof street));
+        assert(!memcmp(&sw_posters.platform,&platform,sizeof platform));
+        (void)subway_frame(30*SW_BAR,0x106);
+        assert(sw_posters.street.variant == 2 && sw_posters.platform.variant == 1);
+        (void)subway_frame(30*SW_BAR,0x107);
+        assert(sw_posters.street.variant == 1 && sw_posters.platform.variant == 2);
+        printf("Poster casts large=%d 0x106=record/crown 0x107=crown/record 0x10a=bolt/bolt\n",large);
+#endif
         uint32_t hashes[NELEM(phases)];
         for (unsigned i = 0; i < NELEM(phases); i++) {
-            hashes[i] = subway_frame(phases[i],0x106u);
+            hashes[i] = subway_frame(phases[i],capture_seed);
             char name[64];
             snprintf(name,sizeof name,"%s-%02u-%s",large?"large":"normal",i,names[i]);
             write_ppm(argv[1],"SUBWAY",name);
@@ -488,15 +505,13 @@ int main(int argc, char **argv)
                 assert(other != hashes[i]);
                 assert(readout_hash() == readouts);
                 fm1_ms += (i % 2 ? 142u : 23u);
-                assert(subway_frame(phases[i],0x106u) == hashes[i]);
+                assert(subway_frame(phases[i],capture_seed) == hashes[i]);
             }
         }
         for (unsigned i = 0; i < 1024; i++) {
             uint32_t dense = subway_frame(i*2048,capture_seed);
-            if (capture_seed == 0x106) {
-                for (unsigned check = 0; check < NELEM(phases); check++)
-                    if (phases[check] == i*2048) assert(dense == hashes[check]);
-            }
+            for (unsigned check = 0; check < NELEM(phases); check++)
+                if (phases[check] == i*2048) assert(dense == hashes[check]);
             if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
             if (sw_geometry.count > max_emitted) {
                 max_emitted = sw_geometry.count;
@@ -509,7 +524,7 @@ int main(int argc, char **argv)
 #ifndef BGIRL_PARENT_SUBWAY
             if (sw_geometry.submissions > max_submissions) max_submissions = sw_geometry.submissions;
 #endif
-            if (capture && !(i & 3)) {
+            if (capture && !sparse && !(i & 3)) {
                 char name[64];
                 snprintf(name,sizeof name,"%s-series-%03u",large?"large":"normal",i/4);
                 write_ppm(argv[1],"SUBWAY",name);

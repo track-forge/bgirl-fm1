@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "profile": "static-line-1x",
+  "assets": [
+    {
+      "id": "bolt",
+      "version": 1,
+      "recipe": "bolt",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "posters/bolt.jpg",
+          "sha256": "bf8538dd335618ed3c7a7dce8c7bfaaa9914dd97114116636d78b83e77c6434a"
+        },
+        {
+          "path": "posters/bolt.txt",
+          "sha256": "1b156b72e5154f12bb4a710561478f4bb1d681f683fc744e48d4c34b84b9a182"
+        },
+        {
+          "path": "posters/bolt-vector-input.png",
+          "sha256": "cf71d3245cba0935440a23518115e16f8262ef0538ba2164219b3c5e3e08e3c3"
+        },
+        {
+          "path": "posters/bolt-service.svg",
+          "sha256": "baec26f9b89f9027f7095de5426ae9bcc387162bb8f8d876ff07ae1ccdbecde5"
+        },
+        {
+          "path": "posters/bolt-service.png",
+          "sha256": "6cfe13c5d3e3e566654b480ddaa76b09b1058ac6087e3e0b4df1649b3cf22462"
+        },
+        {
+          "path": "posters/bolt-receipt.json",
+          "sha256": "4ea3b056dc49b61580e56d2310e72647fcdec22a5027df1f4c3e8c877811cde9"
+        },
+        {
+          "path": "bolt.svg",
+          "sha256": "f1d99060f804ed0d15fec0471df5284c941ddb491a081b0f6faf498597bf30f2"
+        },
+        {
+          "path": "bolt.cart.json",
+          "sha256": "b426c0fc7f8779dd29977e67eb79b0fcbad7e8a2518fc64a9ee76c6f64216be5"
+        },
+        {
+          "path": "bolt.recipe.json",
+          "sha256": "9eb8455f9815ca9fa903b1c47652b19a8530b132ab68174e982e98d295861f9a"
+        }
+      ]
+    },
+    {
+      "id": "crown",
+      "version": 1,
+      "recipe": "crown",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "sheet.jpg",
+          "sha256": "e1453eaa67e698950d2fcfc2b5e0c8d790604733ce57b86db5be1ad1fa6b3efd"
+        },
+        {
+          "path": "sheet-vector.svg",
+          "sha256": "4efdfe20c5a063e19fabb58c267ff5c9418e4a88720b083394a6540f95239bdc"
+        },
+        {
+          "path": "sheet-vector.json",
+          "sha256": "cfe2ea004b18688334a6e8125b45c46799d80643ce38cdc2866ead9d32fed30f"
+        },
+        {
+          "path": "crown.svg",
+          "sha256": "4d791b2eecbb4c43a5a5d1bb9ede4e506ce6b6b20aca45864e81263673c3a5c1"
+        },
+        {
+          "path": "crown.cart.json",
+          "sha256": "7bbef700545db8ea9962e71025d506de463db775f8404d1c7343733adf223378"
+        },
+        {
+          "path": "crown.recipe.json",
+          "sha256": "d09498e68b3e08935e9638dedb39160b75664cbc485c606b5279d7e91aa58307"
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "version": 1,
+      "recipe": "record",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "posters/record.jpg",
+          "sha256": "f21d46556276ab27e8042624147d261c9e6a309fdce9dec773c5f71547eadaa9"
+        },
+        {
+          "path": "posters/record.txt",
+          "sha256": "89ab5d9660f931b5d0e3bae13806f7f22d1169aa46c71ac2eb498a0a14c28367"
+        },
+        {
+          "path": "posters/record-vector-input.png",
+          "sha256": "3d95fcd205fa6e221664155277fc738bf5ac5f8f0c6915327a23f92a1bda82e2"
+        },
+        {
+          "path": "posters/record-service.svg",
+          "sha256": "26ded1fa4907e7390da334690ec608ca8ce6bd5e73ec8477dda100881d7c9766"
+        },
+        {
+          "path": "posters/record-service.png",
+          "sha256": "855f666d5906c6af64e2551d7b56b425f77667755eefa34cf56117a999de22c1"
+        },
+        {
+          "path": "posters/record-receipt.json",
+          "sha256": "6153705409a2aff92ed7d638e923b70d64d9a74a8630267215f969ae9dab9e5e"
+        },
+        {
+          "path": "record.svg",
+          "sha256": "fe8bad99c713938c1ff08badfb62e9e7d014f7e2a6fc43d8dbc27289a61a330a"
+        },
+        {
+          "path": "record.cart.json",
+          "sha256": "d4612d3cfd3f486da27542eb13aa7f2b4b41f960ffedb166fc627178d57f59c7"
+        },
+        {
+          "path": "record.recipe.json",
+          "sha256": "7e587c99843af0e087832bf91676769637cd7b45cfca58ef20259e5de0272c93"
+        }
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "poster",
+      "frame": [
+        -2,
+        -2,
+        26,
+        18
+      ],
+      "content": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "anchor": "top-left",
+      "orientation": "front",
+      "clip": "surface-and-viewport",
+      "scale": [
+        1,
+        1
+      ],
+      "layer": "midground",
+      "maxStrokes": 8,
+      "maxAssetBytes": 150,
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    }
+  ],
+  "slots": [
+    {
+      "id": "platform",
+      "prop": "poster",
+      "layer": "midground",
+      "scale": 1,
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    },
+    {
+      "id": "street",
+      "prop": "poster",
+      "layer": "midground",
+      "scale": 1,
+      "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    }
+  ]
+}

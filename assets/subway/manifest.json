@@ -1,4 +1,16 @@
 {
+  "assets/subway/bolt.cart.json": {
+    "bytes": 219,
+    "sha256": "b426c0fc7f8779dd29977e67eb79b0fcbad7e8a2518fc64a9ee76c6f64216be5"
+  },
+  "assets/subway/bolt.recipe.json": {
+    "bytes": 196,
+    "sha256": "9eb8455f9815ca9fa903b1c47652b19a8530b132ab68174e982e98d295861f9a"
+  },
+  "assets/subway/bolt.svg": {
+    "bytes": 166,
+    "sha256": "f1d99060f804ed0d15fec0471df5284c941ddb491a081b0f6faf498597bf30f2"
+  },
   "assets/subway/car.cart.json": {
     "bytes": 578,
     "sha256": "b7aa8a2153aa61ba25ae4d6987e557714cff5d30df966c600a1ef5343e992a83"
@@ -11,6 +23,10 @@
     "bytes": 483,
     "sha256": "f1e0ab0c78557473202318e0fbae614527acc29908ccd44234ff45bec3977671",
     "viewBox": "0 0 98 36"
+  },
+  "assets/subway/catalog.json": {
+    "bytes": 5335,
+    "sha256": "01c770f9f67698a13b4d71491b01e4b999c8229bf53dc1021496304991bde0a5"
   },
   "assets/subway/column.cart.json": {
     "bytes": 305,
@@ -129,8 +145,8 @@
     "sha256": "fa57cb079d29b6a5352e2fdeee19f5d628a566568a83f076bc18e33b869d1158"
   },
   "assets/subway/pieces.json": {
-    "bytes": 4845,
-    "sha256": "c243e4a1f137b8a53268bbf16db14429ff55b5d9c6db59099a33fc8bdc7cfb75"
+    "bytes": 10482,
+    "sha256": "d3d780b199607799e42fe8f226b34283e0ed89a40cc56d14f1a5146bd304ab52"
   },
   "assets/subway/pier.cart.json": {
     "bytes": 217,
@@ -157,6 +173,66 @@
     "bytes": 188,
     "sha256": "038c057216b19892e465302b471e23e47e4850c90df27cbde889796a350453b0",
     "viewBox": "0 0 36 11"
+  },
+  "assets/subway/posters/bolt-receipt.json": {
+    "bytes": 903,
+    "sha256": "4ea3b056dc49b61580e56d2310e72647fcdec22a5027df1f4c3e8c877811cde9"
+  },
+  "assets/subway/posters/bolt-service.png": {
+    "bytes": 16680,
+    "sha256": "6cfe13c5d3e3e566654b480ddaa76b09b1058ac6087e3e0b4df1649b3cf22462"
+  },
+  "assets/subway/posters/bolt-service.svg": {
+    "bytes": 315,
+    "sha256": "baec26f9b89f9027f7095de5426ae9bcc387162bb8f8d876ff07ae1ccdbecde5"
+  },
+  "assets/subway/posters/bolt-vector-input.png": {
+    "bytes": 2952,
+    "sha256": "cf71d3245cba0935440a23518115e16f8262ef0538ba2164219b3c5e3e08e3c3"
+  },
+  "assets/subway/posters/bolt.jpg": {
+    "bytes": 9965,
+    "sha256": "bf8538dd335618ed3c7a7dce8c7bfaaa9914dd97114116636d78b83e77c6434a"
+  },
+  "assets/subway/posters/bolt.txt": {
+    "bytes": 395,
+    "sha256": "1b156b72e5154f12bb4a710561478f4bb1d681f683fc744e48d4c34b84b9a182"
+  },
+  "assets/subway/posters/record-receipt.json": {
+    "bytes": 903,
+    "sha256": "6153705409a2aff92ed7d638e923b70d64d9a74a8630267215f969ae9dab9e5e"
+  },
+  "assets/subway/posters/record-service.png": {
+    "bytes": 17764,
+    "sha256": "855f666d5906c6af64e2551d7b56b425f77667755eefa34cf56117a999de22c1"
+  },
+  "assets/subway/posters/record-service.svg": {
+    "bytes": 736,
+    "sha256": "26ded1fa4907e7390da334690ec608ca8ce6bd5e73ec8477dda100881d7c9766"
+  },
+  "assets/subway/posters/record-vector-input.png": {
+    "bytes": 6908,
+    "sha256": "3d95fcd205fa6e221664155277fc738bf5ac5f8f0c6915327a23f92a1bda82e2"
+  },
+  "assets/subway/posters/record.jpg": {
+    "bytes": 10099,
+    "sha256": "f21d46556276ab27e8042624147d261c9e6a309fdce9dec773c5f71547eadaa9"
+  },
+  "assets/subway/posters/record.txt": {
+    "bytes": 406,
+    "sha256": "89ab5d9660f931b5d0e3bae13806f7f22d1169aa46c71ac2eb498a0a14c28367"
+  },
+  "assets/subway/record.cart.json": {
+    "bytes": 278,
+    "sha256": "d4612d3cfd3f486da27542eb13aa7f2b4b41f960ffedb166fc627178d57f59c7"
+  },
+  "assets/subway/record.recipe.json": {
+    "bytes": 200,
+    "sha256": "7e587c99843af0e087832bf91676769637cd7b45cfca58ef20259e5de0272c93"
+  },
+  "assets/subway/record.svg": {
+    "bytes": 218,
+    "sha256": "fe8bad99c713938c1ff08badfb62e9e7d014f7e2a6fc43d8dbc27289a61a330a"
   },
   "assets/subway/sheet-input.png": {
     "bytes": 128373,
@@ -346,9 +422,17 @@
     ],
     "sha256": "823b81ad91c1289c5192a7162f2a7b23eaa08a8a106c120691b0abd491c725ce"
   },
+  "felucca/firmware/src/subway_art_bolt.h": {
+    "bytes": 502,
+    "sha256": "5d37e0ce6b2deeb73caeeef2c496e00536d17e3851f12bb4334c4fb2f5fbd325"
+  },
   "felucca/firmware/src/subway_art_car.h": {
     "bytes": 564,
     "sha256": "6d6d6ebcfe0593d516b2615528ac92f3ae08273df74dc1ba6a6ab1c81d7b0770"
+  },
+  "felucca/firmware/src/subway_art_catalog.h": {
+    "bytes": 954,
+    "sha256": "b160e991ab8f90b3758c040de0eb6edd9d0a8ca05247030736d7da7e32533838"
   },
   "felucca/firmware/src/subway_art_column.h": {
     "bytes": 405,
@@ -365,6 +449,10 @@
   "felucca/firmware/src/subway_art_plinth.h": {
     "bytes": 401,
     "sha256": "6518cfb1f0bcc50c1cadf46e59dca4fe22bb1cffc443fa579e35211e813fd82b"
+  },
+  "felucca/firmware/src/subway_art_record.h": {
+    "bytes": 516,
+    "sha256": "288e3d431e0a2cce8d745da235a46ebaf68b71edc415735410f53f7d4bf382a8"
   },
   "felucca/firmware/src/subway_art_skyline.h": {
     "bytes": 628,

@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 work=$(mktemp -d "${TMPDIR:-/tmp}/cyberart-fm1-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 node tests/recipe.mjs
+node tests/catalog.mjs
 node export.mjs --check examples/signal.json examples/signal.h signal
 "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -pedantic -I. -Iexamples tests/native.c -o "$work/native"
 "$work/native"

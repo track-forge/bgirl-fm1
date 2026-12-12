@@ -1,0 +1,37 @@
+[
+  {
+    "job_id": "f7fcf809-8074-4336-b7fc-edda68e31ebf",
+    "workflow_id": "flux2-klein-text-to-image",
+    "status": "succeeded",
+    "requested_credits": 1,
+    "outputs": [
+      {
+        "id": "12af03a5-b3c9-402c-87fe-c4a6ad9fb5f9",
+        "mime_type": "image/jpeg",
+        "width": null,
+        "height": null
+      }
+    ]
+  },
+  {
+    "job_id": "b660de1f-4e79-4b88-a3fd-c890d482f385",
+    "workflow_id": "unlimited-svg-image-to-vector",
+    "status": "succeeded",
+    "requested_credits": 1,
+    "outputs": [
+      {
+        "id": "f7c98c30-e3f8-4171-b331-0ec1c76d11a1",
+        "mime_type": "image/png",
+        "width": null,
+        "height": null
+      },
+      {
+        "id": "15fa35ce-1062-482f-abcd-f929c141f098",
+        "mime_type": "image/svg+xml",
+        "width": null,
+        "height": null
+      }
+    ],
+    "input_asset_id": "97edefdd-ab88-44ae-b04b-2f8537d00272"
+  }
+]
