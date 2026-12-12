@@ -440,19 +440,32 @@ For a new place, supply its scene builder and ownership datum, add its
 socket(s) at the walk surface, reference them in a physical link and put
 that link in the schedule. Keep neighboring legs continuous in place, keep
 the loop closed, and re-use the same link for a physical reverse leg.
-When extending upper domains, use the projected bay boundary and clip
-cover, not the scheduled leg's time. The remote ends of the two waterfront
-domains lie beyond the stair approaches and are hidden underground.
+Within the authored upper reach, list grade links west to east with matching
+neighbor owners. The midpoint of the two socket X positions is both the
+exclusive clip edge and the center of the pier shoe. The reach bounds define
+the terminal districts, beyond which the outside builder resumes. Keep at
+least one LCD width between seams and terminal edges: a builder has one wash
+replay mark. A same-owner terminal edge is merged, not rendered twice.
 Geometry uses the same camera X/eye before, during and after travel. The
 grounded pier covers the dividing column while both districts can already
-be seen on their own side. The fixture is a bounded storefront insert;
-its threshold and reveal remain visible on approach and exit. Washes
+be seen on their own side. The shop is cut into the existing door bay of storefront cell 1,
+on the half-speed facade plane. The door link supplies the jamb and the
+endpoint supplies aperture top and floor; the sill meets the walking row.
+The recess has its own back wall and floor, beside (not over) the mounted
+art. The shop, poster and threshold share the same projected cell origin. Washes
 are clipped to their receiving domain and replay before opaque foreground
 pieces. Musical accents do not use this coordinate transform.
 
 Use the native compile above. Add `-DBGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL`
 to require exit 1 with `Broken connection: grade floor contact mismatch`;
-the detached-pier negative control is independent. Chromium capture JSON
+the detached-pier negative control is independent. With
+`-DBGIRL_SUBWAY_SPATIAL_TEST`, the relocated asymmetric grade fixture checks
+builder ownership, clipping and pier position in both directions, and the
+RGB565 shop test follows facade, art, jamb, room and threshold pixels through
+entry, hold and exit in both layouts. Independently add
+`-DBGIRL_SUBWAY_FIXED_DISTRICT_CONTROL` or `-DBGIRL_SUBWAY_DOOR_DRIFT_CONTROL`
+to restore each defect and require the corresponding raster/spatial failure.
+Chromium capture JSON
 records both music phase and the painted route distance, leg labels, and
 the in-flight control samples. Compare parent door and grade windows as
 **no corresponding crossing**, not as equivalent parent transitions.

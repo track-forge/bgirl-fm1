@@ -239,6 +239,84 @@ static void check_rendered_upper_joints(void)
            graph_h(),checked,moving_eye);
 }
 
+static uint16_t crossing_pixel(int x, int y)
+{
+    return swap16(host_screen[(graph_y()+y*graph_h()/100)*240+x]);
+}
+
+static void check_shop_raster(void)
+{
+    const uint16_t brick=0xd450, steel=0x548f, shadow=0x1928, rail=0xfd82, tile=0x54f0;
+    unsigned motions=0, mounted=0;
+    sw_light_disabled=1;
+    for (uint32_t seed=0x106; seed<=0x109; seed++) {
+        int previous=-1;
+        for (unsigned frame=1; frame<=15; frame++) {
+            uint32_t phase=frame*SW_BAR/8;
+            ui.force=1;
+            subway_frame(phase,seed);
+            int x=64-sw_journey(phase).x/2;
+            if (previous>=0 && x!=previous) motions++;
+            previous=x;
+            assert(crossing_pixel(x,66)==brick); /* owning facade edge */
+            if (crossing_pixel(x+3,27)==brick) mounted++;
+            if (crossing_pixel(x+45,63)!=steel || crossing_pixel(x+49,72)!=tile ||
+                crossing_pixel(x+54,64)!=shadow || crossing_pixel(x+54,78)!=rail ||
+                crossing_pixel(x+54,80)!=0x3a8c) {
+                fprintf(stderr,"Storefront registration failure: phase=%u height=%u x=%d\n",
+                        phase,graph_h(),x);
+                abort();
+            }
+        }
+    }
+    sw_light_disabled=0;
+    assert(motions && mounted);
+    printf("Shop RGB565 facade/jamb/interior/threshold/poster PASS height=%u\n",graph_h());
+}
+
+static void check_relocated_grade(void)
+{
+    sw_endpoint ends[NELEM(sw_ends)];
+    memcpy(ends,sw_ends,sizeof ends);
+    for (unsigned i=WATER_OVER; i<=WATER_BACK; i++) ends[i].bay+=24;
+    /* Also reverse which district is built on each side. The bay midpoint
+     * is asymmetric so hardcoding either the old seam or the bay fails. */
+    ends[WATER_OVER].place=ends[WATER_BACK].place=SW_STREET;
+    ends[STREET_WEST].place=ends[STREET_EAST].place=SW_WATERFRONT;
+    ends[WATER_OVER].x+=8;
+    const sw_district_reach reach={440,1232,SW_WATERFRONT};
+    assert(sw_valid_districts(&reach,ends,sw_links,NELEM(sw_links)));
+    const sw_link *link=sw_links+WEST_PIER;
+    int last=-1;
+    for (int reverse=0; reverse<2; reverse++) {
+        int from=sw_world_x(ends+(reverse?link->b:link->a));
+        int to=sw_world_x(ends+(reverse?link->a:link->b));
+        for (int q=0; q<=4; q++) {
+            sw_route route={ends[reverse?link->b:link->a].place,ends[reverse?link->a:link->b].place,
+                            q*SW_BAR/4,from+(to-from)*q/4,0,NULL};
+            uint32_t walk=route.x*(SW_BAR/SW_WALK);
+            int seam=708+120-route.x;
+            sw_scene(0,graph_h(),sw_journey(0)); /* cache art and camera */
+            sw_geometry.count=sw_geometry.attempted=sw_geometry.clipped=sw_geometry.dropped=0;
+            memset(&sw_lighting,0,sizeof sw_lighting);
+            sw_districts(&reach,ends,sw_links,NELEM(sw_links),route,walk & (16u*SW_BAR-1),walk);
+            if (!sw_lighting.count[1] || !sw_lighting.count[2] ||
+                sw_lighting.left[1]!=0 || sw_lighting.right[1]!=seam ||
+                sw_lighting.left[2]!=seam || sw_lighting.right[2]!=240) {
+                fprintf(stderr,"Relocated grade ownership failure: seam=%d reverse=%d\n",seam,reverse);
+                abort();
+            }
+            sw_domain(0,240);
+            sw_grade_gate(ends+link->a,ends+link->b,link,route);
+            sw_stroke mark=sw_geometry.stroke[sw_geometry.count-1];
+            assert(mark.x0==seam-3 && mark.x1==seam+3 && mark.ink==(SW_FILL|SW_LIGHT));
+            if (q) assert(reverse ? seam>last : seam<last);
+            last=seam;
+        }
+    }
+    puts("Relocated grade district dispatch, clip and cover in both directions PASS");
+}
+
 static void check_rendered_contacts(void)
 {
     /* Mid-bay frames place the witnesses below the sign and leave at
@@ -654,6 +732,7 @@ static int check_route(void)
     }
     assert(sw_journey(SW_LOOP).place==SW_STREET && sw_journey(SW_LOOP).x==0);
     assert(SW_WORLD-sw_journey(SW_LOOP-1).x<=1);
+    assert(sw_valid_districts(&sw_reach,sw_ends,sw_links,NELEM(sw_links)));
     puts("Authored graph and route boundary continuity PASS");
     return 0;
 #endif
@@ -820,6 +899,8 @@ int main(int argc, char **argv)
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
+        check_relocated_grade();
+        check_shop_raster();
         check_rendered_contacts();
         check_rendered_upper_joints();
 #endif
