@@ -475,9 +475,10 @@ static void sw_waterfront(uint32_t phase, int y)
         SW_OBSERVE(SW_OBS_DECK,p.cell,p.x,y+9,p.x+127,head);
         SW_OBSERVE(SW_OBS_BRACE,p.cell,pier,head,p.x+127,y+9);
         sw_line(pier,head,p.x+127,y+9,SW_MORTAR);
-        sw_fill(pier-11,head,pier+11,head+4,SW_STEEL);
-        sw_fill(pier-7,head+5,pier+7,foot-3,SW_SHADOW);
-        sw_line(pier-7,head+5,pier-7,foot-3,SW_STEEL);
+        int cap_underside = head+4;
+        sw_fill(pier-11,head,pier+11,cap_underside,SW_STEEL);
+        sw_fill(pier-7,cap_underside,pier+7,foot-3,SW_SHADOW);
+        sw_line(pier-7,cap_underside,pier-7,foot-3,SW_STEEL);
         SW_OBSERVE(SW_OBS_PIER,p.cell,pier,head,pier,foot-3);
         int shoe = foot;
 #ifdef BGIRL_SUBWAY_SPATIAL_NEGATIVE_CONTROL

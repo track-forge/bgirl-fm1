@@ -172,6 +172,66 @@ static void check_geometry(uint32_t phase)
 #endif
 
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
+static uint16_t contact_pixel(int x, int y)
+{
+    return swap16(host_screen[(graph_y()+y)*240+x]);
+}
+
+static void check_rendered_upper_joints(void)
+{
+    const uint16_t steel = 0x548f, shadow = 0x1928;
+    unsigned checked = 0, moving_eye = 0;
+    int previous_id = 0, previous_x = -1, moved = 0;
+    observe_geometry = 1;
+    /* Include the visible end of the ascent and several level waterfront
+     * bays. Locate piers with witnesses, but test the composited LCD. */
+    for (unsigned frame = 0; frame < 24; frame++) {
+        uint32_t phase = 13*SW_BAR + frame*8192;
+        int eye = sw_eye(sw_journey(phase));
+        observations = 0;
+        ui.force = 1;
+        subway_frame(phase,0x106);
+        int first = 1;
+        for (unsigned j = 0; j < observations; j++) {
+            observed_rect p = observed[j];
+            if (p.kind != SW_OBS_PIER || p.x < 11 || p.x+20 >= 240 || p.y < 0)
+                continue;
+            /* Probe within the cap and shaft, not at the shared endpoint. */
+            int cap = (23-eye)*(int)graph_h()/100;
+            int shaft = (28-eye)*(int)graph_h()/100;
+            if (cap <= p.y || shaft >= (int)graph_h()) continue;
+            /* Reject foreground occlusion with endpoint inks. Require an
+             * adjacent open bay, so a solid foreground cannot pass. */
+            if (contact_pixel(p.x,cap) != steel ||
+                contact_pixel(p.x,shaft) != shadow ||
+                contact_pixel(p.x-7,shaft) != steel ||
+                contact_pixel(p.x+20,shaft) == steel ||
+                contact_pixel(p.x+20,shaft) == shadow) continue;
+            for (int row = cap; row <= shaft; row++) {
+                uint16_t center = contact_pixel(p.x,row);
+                if ((center != steel && center != shadow) ||
+                    contact_pixel(p.x-7,row) != steel) {
+                    fprintf(stderr,"Pier upper joint raster gap: phase=%u eye=%d x=%d row=%d\n",
+                            phase,eye,p.x,row);
+                    exit(1);
+                }
+            }
+            moving_eye += eye != 0;
+            if (first) {
+                moved |= previous_x >= 0 && p.id == previous_id && p.x != previous_x;
+                previous_id = p.id;
+                previous_x = p.x;
+                first = 0;
+            }
+            checked++;
+        }
+    }
+    observe_geometry = 0;
+    assert(checked >= 8 && moving_eye && checked > moving_eye && moved);
+    printf("Continuous RGB565 upper pier joints height=%u count=%u shifting-eye=%u\n",
+           graph_h(),checked,moving_eye);
+}
+
 static void check_rendered_contacts(void)
 {
     /* Mid-bay frames place the witnesses below the sign and leave at
@@ -718,6 +778,7 @@ int main(int argc, char **argv)
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
         check_rendered_contacts();
+        check_rendered_upper_joints();
 #endif
         check_section_accent(argv[1],large);
     }
