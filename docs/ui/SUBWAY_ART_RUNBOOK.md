@@ -449,7 +449,13 @@ replay mark. A same-owner terminal edge is merged, not rendered twice.
 Geometry uses the same camera X/eye before, during and after travel. The
 grounded pier covers the dividing column while both districts can already
 be seen on their own side. The shop is cut into the existing door bay of storefront cell 1,
-on the half-speed facade plane. The door link supplies the jamb and the
+on the half-speed facade plane. The midpoint of the two authored approach
+positions projects to the inside edge of the left jamb at LCD center. The
+street endpoint puts center to the left of the opening; the room endpoint
+puts center inside it. The alignment is a fixed offset of the entire facade
+plane, including mounted art, not a leg-specific translation. Cell identity
+is modulo four, so the physical storefront and its recess translate together
+by one pixel at the 256-pixel projection seam. The door link supplies the jamb and the
 endpoint supplies aperture top and floor; the sill meets the walking row.
 The recess has its own back wall and floor, beside (not over) the mounted
 art. The shop, poster and threshold share the same projected cell origin. Washes
@@ -462,7 +468,13 @@ the detached-pier negative control is independent. With
 `-DBGIRL_SUBWAY_SPATIAL_TEST`, the relocated asymmetric grade fixture checks
 builder ownership, clipping and pier position in both directions, and the
 RGB565 shop test follows facade, art, jamb, room and threshold pixels through
-entry, hold and exit in both layouts. Independently add
+entry, hold and exit in both layouts. Independent oracles locate the jamb,
+recess and sill in final LCD pixels, require one center crossing per direction,
+and compare the shop patch across exact phases loop−1, 0 and +1 (one column of
+translation, then none). With a spatial build, run
+`BGIRL_NATIVE_DOOR_ORACLE=path OUT/render OUT` and repeat with `wrap`
+to isolate each check and save PPM sequences in `OUT/ppm`.
+Independently add
 `-DBGIRL_SUBWAY_FIXED_DISTRICT_CONTROL` or `-DBGIRL_SUBWAY_DOOR_DRIFT_CONTROL`
 to restore each defect and require the corresponding raster/spatial failure.
 Chromium capture JSON

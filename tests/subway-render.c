@@ -256,6 +256,8 @@ static void check_shop_raster(void)
             ui.force=1;
             subway_frame(phase,seed);
             int x=64-sw_journey(phase).x/2;
+            /* Independent expected facade displacement at the authored midpoint. */
+            x+=12;
             if (previous>=0 && x!=previous) motions++;
             previous=x;
             assert(crossing_pixel(x,66)==brick); /* owning facade edge */
@@ -272,6 +274,92 @@ static void check_shop_raster(void)
     sw_light_disabled=0;
     assert(motions && mounted);
     printf("Shop RGB565 facade/jamb/interior/threshold/poster PASS height=%u\n",graph_h());
+}
+
+/* Recover the aperture from the LCD: a three-column steel jamb,
+ * inset wall, brick lip and continuous sill. Do not consult mount math. */
+static int aperture_left(void)
+{
+    for (int x=96; x<148; x++) {
+        if (crossing_pixel(x-3,63)==0x548f && crossing_pixel(x-1,63)==0x548f &&
+            crossing_pixel(x,63)==0x54f0 && crossing_pixel(x+6,63)==0x1928 &&
+            crossing_pixel(x+13,63)==0xd450 && crossing_pixel(x-3,78)==0xfd82 &&
+            crossing_pixel(x+13,78)==0xfd82) return x;
+    }
+    return -1;
+}
+
+static int check_door_path(const char *out, uint32_t seed, int large)
+{
+    int failed=0;
+    for (unsigned reverse=0; reverse<2; reverse++) {
+        const sw_leg *leg=sw_legs+reverse;
+        int prev=-1, crossings=0, bad=0;
+        for (unsigned frame=0; frame<=16; frame++) {
+            unsigned phase=leg->start*(SW_BAR/4)+frame*SW_BAR/32;
+            ui.force=1;
+            subway_frame(phase,seed);
+            int l=aperture_left();
+            int inside=l>=0 && l<=120 && 120<l+13;
+            if (l<0 || (!frame && inside!=(int)reverse) ||
+                (frame==16 && inside==(int)reverse)) bad=1;
+            if (prev>=0 && inside!=prev) {
+                crossings++;
+                if (inside==(int)reverse) bad=1;
+            }
+            prev=inside;
+            if (out) {
+                char name[64];
+                snprintf(name,sizeof name,"door-%x-%d-%u-%02u",seed,large,reverse,frame);
+                write_ppm(out,"SUBWAY",name);
+            }
+        }
+        if (bad || crossings!=1) {
+            fprintf(stderr,"Door path raster failure seed=%x large=%d reverse=%u crossings=%d\n",
+                    seed,large,reverse,crossings);
+            failed=1;
+        }
+    }
+    return failed;
+}
+
+static int check_door_wrap(const char *out, uint32_t seed, int large)
+{
+    const uint32_t phases[]={SW_LOOP-1,0,1};
+    uint16_t patch[16][17];
+    int previous=-1, failed=0;
+    for (unsigned i=0; i<NELEM(phases); i++) {
+        ui.force=1;
+        subway_frame(phases[i],seed);
+        int l=aperture_left();
+        if (l<0 || (i && (previous<0 || l!=previous-(i==1)))) failed=1;
+        if (l>=0) for (int y=0; y<16; y++) for (int x=0; x<17; x++) {
+            uint16_t pixel=crossing_pixel(l-3+x,63+y);
+            if (i && previous>=0 && pixel!=patch[y][x]) failed=1;
+            patch[y][x]=pixel;
+        }
+        previous=l;
+        if (out) {
+            char name[64];
+            snprintf(name,sizeof name,"wrap-%x-%d-%u",seed,large,phases[i]);
+            write_ppm(out,"SUBWAY",name);
+        }
+    }
+    if (failed) fprintf(stderr,"Door wrap raster failure seed=%x large=%d\n",seed,large);
+    return failed;
+}
+
+static int check_door_rasters(const char *out, int large, const char *only)
+{
+    int failed=0;
+    sw_light_disabled=1;
+    for (uint32_t seed=0x106; seed<=0x107; seed++) {
+        if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);
+        if (!only || !strcmp(only,"wrap")) failed|=check_door_wrap(out,seed,large);
+    }
+    sw_light_disabled=0;
+    if (!failed) printf("Door RGB565 center traversal/wrap PASS height=%u\n",graph_h());
+    return failed;
 }
 
 static void check_relocated_grade(void)
@@ -746,6 +834,20 @@ int main(int argc, char **argv)
     check_attachments(102);
 #endif
     assert(argc == 2);
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+    const char *door_only=getenv("BGIRL_NATIVE_DOOR_ORACLE");
+    if (door_only) {
+        int failed=0;
+        for (int large=0; large<2; large++) {
+            stage_setup(0); pal(UI_STUDIO_INDEX);
+            ui_home_view=HV_SUBWAY;
+            ui_prefs=large ? PREF_LARGE : 0;
+            song.playing=1;
+            failed|=check_door_rasters(argv[1],large,door_only);
+        }
+        return failed;
+    }
+#endif
     const uint32_t phases[] = {0,2*65536+32768,3*65536+32768,4*65536,5*65536,
         5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536,15*65536,16*65536,17*65536,
         18*65536+32768,19*65536+32768,20*65536,28*65536+32768,
@@ -901,6 +1003,7 @@ int main(int argc, char **argv)
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
         check_relocated_grade();
         check_shop_raster();
+        if (check_door_rasters(NULL,large,NULL)) return 1;
         check_rendered_contacts();
         check_rendered_upper_joints();
 #endif

@@ -86,7 +86,21 @@ static const sw_district_reach sw_reach = {416,1200,SW_STREET};
 
 /* Storefront cell ID on the half-speed plane, independent of poster casting.
  * The mounting data belongs to the physical shop, not to either directed leg. */
-enum { SW_ROOM_CELL = 1, SW_ROOM_JAMB = 45, SW_ROOM_RIGHT = 61 };
+enum { SW_STORE_BAY = 64, SW_STORE_PERIOD = 4,
+       SW_ROOM_CELL = 1, SW_ROOM_JAMB = 45, SW_ROOM_RIGHT = 61 };
+
+/* The inside edge of the jamb passes the route center at the shared
+ * approach midpoint. The offset is constant for the whole storefront
+ * plane, not an adjustment during the directed door legs. */
+static int sw_store_scroll(uint32_t phase)
+{
+    const sw_link *door=sw_links+SIDE_DOOR;
+    const sw_endpoint *a=sw_ends+door->a, *b=sw_ends+door->b;
+    int contact=(sw_world_x(a)+sw_world_x(b))/2;
+    int jamb=SW_ROOM_CELL*SW_STORE_BAY+SW_ROOM_JAMB+door->cover;
+    int offset=SW_WIDTH/2+contact/2-jamb;
+    return (int)(phase * 16u >> 16)-offset;
+}
 
 
 #if defined(BGIRL_SUBWAY_ROUTE_TEST)
@@ -580,11 +594,12 @@ static void sw_street(uint32_t phase, int y)
         int roof = 10+(int)(sw_detail(SW_STREET,p.cell,4,131)&15);
         sw_fill(p.x,y+roof,p.x+26,y+60,SW_SKY);
     }
-    int store_scroll=phase * 16u >> 16;
-    for (sw_strip p = sw_first(store_scroll,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
+    int store_scroll=sw_store_scroll(phase);
+    for (sw_strip p = sw_first(store_scroll,SW_STORE_BAY); p.x < SW_WIDTH; p.cell++, p.x += SW_STORE_BAY) {
         sw_geometry.cells++;
         sw_storefront((ca_fm1_mount_pose){p.x,y,1},(p.cell & 3) == sw_posters.street.bay,
-                      sw_detail(SW_STREET,p.cell,4,0),p.cell==SW_ROOM_CELL);
+                      sw_detail(SW_STREET,p.cell,SW_STORE_PERIOD,0),
+                      (p.cell & (SW_STORE_PERIOD-1))==SW_ROOM_CELL);
     }
     sw_fill(0,y+SW_FLOOR,239,y+84,SW_MORTAR);
     sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_STEEL);
@@ -592,13 +607,17 @@ static void sw_street(uint32_t phase, int y)
     sw_line(0,y+93,239,y+93,SW_MORTAR);
     for (sw_strip p = sw_first(phase*SW_WALK >> 16,128); p.x < SW_WIDTH; p.x += 128)
         sw_line(p.x+64,y+SW_FLOOR,p.x+58,y+84,SW_STEEL);
-    int room_x=SW_ROOM_CELL*64-store_scroll;
-#ifdef BGIRL_SUBWAY_DOOR_DRIFT_CONTROL
-    room_x-=store_scroll; /* Restore the former full-speed/half-speed mismatch. */
-#endif
     const sw_link *door=sw_links+SIDE_DOOR;
-    if (room_x+SW_ROOM_RIGHT>=sw_geometry.left && room_x+SW_ROOM_JAMB<sw_geometry.right)
-        sw_room((ca_fm1_mount_pose){room_x,y,1},sw_ends+door->b,door->cover);
+    for (sw_strip p=sw_first(store_scroll,SW_STORE_BAY); p.x<sw_geometry.right;
+         p.cell++, p.x+=SW_STORE_BAY) {
+        if ((p.cell & (SW_STORE_PERIOD-1))!=SW_ROOM_CELL) continue;
+        int room_x=p.x;
+#ifdef BGIRL_SUBWAY_DOOR_DRIFT_CONTROL
+        room_x-=(int)(phase * 16u >> 16); /* Independently slip the inset. */
+#endif
+        if (room_x+SW_ROOM_RIGHT>=sw_geometry.left && room_x+SW_ROOM_JAMB<sw_geometry.right)
+            sw_room((ca_fm1_mount_pose){room_x,y,1},sw_ends+door->b,door->cover);
+    }
 }
 
 static void sw_street_lamps(uint32_t phase, int y)
