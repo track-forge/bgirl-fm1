@@ -350,3 +350,60 @@ Linked host .text / .rodata grew by 320 / 288 bytes, .data and .bss did
 not grow, and WASM grew by 512 bytes. GCC reported a bounded draw frame
 of 272 B instead of 256 B and a new bounded poster helper at 48 B.
 These are host/browser comparisons, not physical-device timing or RAM claims.
+
+## Grounded scene recipes (#122)
+
+The exact moving baseline is #121 at
+`dadbe81b55f023c6f7df7a4e7407a7d6d1a09f2e`. Do not infer
+translation from comparison against the skyline. In 0x106 native consecutive
+samples at bars 14.75–15.125 and 18.375–18.75, the old pier profile and diagonal
+drift together horizontally; the diagonal ends do not terminate at the
+jittered pier heads. The outline ends in the river/edge band, with no broad
+shoe tying it to the walk. The tagged slabs move against the piers but
+are not poster frames. At the descent, the dark staircase masks sections
+of that edge as the eye travels; this can hide contact rather than move it.
+Street motifs and frame do not appear to slide on their backing; the problem
+is architectural legibility, not observed frame/content drift. A dark frame
+without a contrasting surround can read as a stencil. The moving train and
+column can obscure the old platform poster; that is draw order, not a
+change to the wall's depth.
+
+- **Street:** detached awning/stoop silhouettes and a second poster search
+  become frontage modules with shop glazing, doors, plinths and a recessed
+  advert face. The sidewalk top and curb are continuous, with fixtures
+  planted at that datum. The stair overlay ends in short thresholds
+  aligned to both level datums. The rear skyline remains independent;
+  foreground road motifs no longer compete with the entrance.
+- **Platform:** the wall is built from tile courses with a dedicated
+  upper advert recess. Three passing cars still have their own motion.
+  Column shoes meet the platform lip, and the car and column masks replay
+  after the wash. The stairs draw after both levels' geometry.
+- **Waterfront:** repeating span chords, jittered cap socket, shaft, shoe
+  and pier lamps advance at walk speed as one bay. River glints and skyline
+  pass behind the open bays. Some bays have opaque tagged panels, not
+  catalog adverts. Pier/deck geometry masks the lamp wash.
+
+Copy resolution floors negative travel at the pitch seam. Stable casting
+uses the wrapped column of that **parent**, not a screen coordinate. X is
+in native LCD columns, Y in hundredths of the viewport: subtract the
+physical eye before scaling once, with integer truncation toward zero.
+Placement bounds are inclusive raster edges, skins are 1×, and content
+anchors are local to the parent. The generated slot face is inside the
+catalog parent; the frame must fit entirely inside it. Missing parents,
+water instead of wall mounts, a slot outside the face, incompatible art,
+and overflowing frames fail validation. Fills intersect the face; accepted
+content is confined to the frame and clips at the viewport. Stair and
+opaque foreground masks do not participate in asset casting.
+
+Run the native compile above with `-DBGIRL_SUBWAY_SPATIAL_TEST` for the
+attachment oracle; a second build with
+`-DBGIRL_SUBWAY_SPATIAL_NEGATIVE_CONTROL` must fail with
+`Pier shoe attachment failure`. For exact-parent resource/PCM comparison:
+
+```sh
+tests/subway-cost.sh PARENT OUT --grounded
+tests/subway-cost.sh PARENT NEGATIVE_OUT --grounded --paint-negative-control
+```
+
+Do not interpret paint timings or sampled AudioWorklet load as device
+deadlines or hardware fit.

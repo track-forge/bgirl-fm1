@@ -14,9 +14,13 @@ static const cfa_recipe *const sw_poster_variants[] = {
     &sw_record_recipe,
 };
 _Static_assert(sizeof sw_bolt_segments + sizeof sw_bolt_palette + sizeof sw_crown_segments + sizeof sw_crown_palette + sizeof sw_record_segments + sizeof sw_record_palette <= 150, "catalog family bytes");
+static const ca_fm1_rect sw_face_platform = {17, 14, 48, 39};
+enum { sw_anchor_platform_x = 20, sw_anchor_platform_y = 17 };
 static const cfa_mount_slot sw_slot_platform = {
     &sw_poster, sw_poster_variants, 3
 };
+static const ca_fm1_rect sw_face_street = {3, 26, 34, 48};
+enum { sw_anchor_street_x = 6, sw_anchor_street_y = 29 };
 static const cfa_mount_slot sw_slot_street = {
     &sw_poster, sw_poster_variants, 3
 };

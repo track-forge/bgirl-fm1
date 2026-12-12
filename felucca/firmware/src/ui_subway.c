@@ -31,8 +31,7 @@ static const sw_edge sw_edges[] = {
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
        SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_INKS, SW_FILL = 128 };
 enum { SW_WIDTH = 240, SW_FLOOR = 78, SW_RISE = 94, SW_WALK = 32,
-       SW_STAIR_STROKES = 8*3 + NELEM(sw_stair_segments), SW_LAMP_STROKES = 9,
-       SW_CURB_STROKES = 8 };
+       SW_STAIR_STROKES = 2 + 8*3 + NELEM(sw_stair_segments) };
 typedef struct {
     sw_place place, target;
     uint32_t progress; /* Q16 along the directed edge; zero on a landing. */
@@ -196,14 +195,8 @@ static void sw_fill(int x, int y, int xx, int yy, uint8_t ink)
             yy >= h ? h-1 : yy,ink | SW_FILL);
 }
 
-typedef struct { int cell, x; } sw_strip;
-
-static sw_strip sw_first(int travel, int stride)
-{
-    int rem = travel % stride;
-    if (rem < 0) rem += stride;
-    return (sw_strip){(travel-rem)/stride,-rem};
-}
+typedef ca_fm1_strip sw_strip;
+#define sw_first ca_fm1_first
 
 static uint32_t sw_detail(sw_place place, int cell, int period, int salt)
 {
@@ -243,12 +236,41 @@ static sw_cast sw_cast_poster(sw_place place, const cfa_mount_slot *slot)
     return (sw_cast){bay,variant,(sw_detail(place,0,1,389) & 8) ? SW_TAG : SW_LIGHT};
 }
 
-static void sw_draw_poster(int x, int y, const cfa_mount_slot *slot, sw_cast cast)
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+enum { SW_OBS_FACE, SW_OBS_FRAME, SW_OBS_MOTIF, SW_OBS_PIER, SW_OBS_SHOE, SW_OBS_BRACE, SW_OBS_DECK, SW_OBS_LANDING, SW_OBS_TREAD };
+static void sw_observe_rect(int kind, int id, int x, int y, int xx, int yy);
+#define SW_OBSERVE(kind, id, x, y, xx, yy) \
+    sw_observe_rect(kind,id,x,sw_screen_y(y),xx,sw_screen_y(yy))
+#else
+#define SW_OBSERVE(kind, id, x, y, xx, yy) ((void)0)
+#endif
+
+static void sw_draw_poster(ca_fm1_mount_pose parent, ca_fm1_rect face,
+                           int local_x, int local_y, const cfa_mount_slot *slot, sw_cast cast)
 {
-    const int8_t *frame = slot->mount->frame;
+    const int8_t *f = slot->mount->frame;
     const uint8_t inks[] = {0,cast.accent,SW_STEEL,SW_RAIL};
-    sw_fill(x+frame[0],y+frame[1],x+frame[2],y+frame[3],SW_SHADOW);
-    sw_art(slot->variants[cast.variant],x,y,1,inks);
+    const cfa_recipe *recipe = slot->variants[cast.variant];
+    face = ca_fm1_mount_rect(parent,face);
+    ca_fm1_mount_pose anchor = {parent.x+local_x*parent.scale,
+                               parent.y+local_y*parent.scale,parent.scale};
+    ca_fm1_rect frame = ca_fm1_mount_rect(anchor,(ca_fm1_rect){f[0],f[1],f[2],f[3]});
+    ca_fm1_rect clip = ca_fm1_intersect(frame,face);
+    if (clip.left > clip.right || clip.top > clip.bottom) return;
+    SW_OBSERVE(SW_OBS_FACE,parent.x,face.left,face.top,face.right,face.bottom);
+    SW_OBSERVE(SW_OBS_FRAME,parent.x,frame.left,frame.top,frame.right,frame.bottom);
+    sw_fill(clip.left,clip.top,clip.right,clip.bottom,SW_SHADOW);
+    /* This profile accepts only fully contained recipes offline. Reject
+     * a partially covered recipe at replay rather than painting off-face. */
+    if (clip.left != frame.left || clip.right != frame.right ||
+        clip.top != frame.top || clip.bottom != frame.bottom) return;
+    for (unsigned i = 0; i < recipe->count; i++) {
+        const uint8_t *line = recipe->segments[i];
+        int x = anchor.x+line[2]*anchor.scale, y = anchor.y+line[3]*anchor.scale;
+        int xx = anchor.x+line[4]*anchor.scale, yy = anchor.y+line[5]*anchor.scale;
+        if (!i) SW_OBSERVE(SW_OBS_MOTIF,parent.x,x,y,xx,yy);
+        sw_line(x,y,xx,yy,inks[line[1]]);
+    }
 }
 
 static int sw_train_x(uint32_t phase)
@@ -266,16 +288,23 @@ static void sw_platform(uint32_t phase, int y)
     sw_fill(0,y+43,239,y+63,SW_TILE_LOW);
     sw_line(0,y+8,239,y+8,SW_LIGHT);
     sw_line(0,y+43,239,y+43,SW_TILE_JOINT);
-    const uint8_t tile_ink[] = {0,SW_TILE_JOINT,SW_STEEL,SW_TAG};
     for (sw_strip bay = sw_first(wall,64); bay.x < SW_WIDTH; bay.cell++, bay.x += 64) {
         sw_geometry.cells++;
-        uint32_t detail = sw_detail(SW_PLATFORM,bay.cell,4,0);
         int x = bay.x;
-        sw_art(&sw_wall_recipe,x,y+9,1,tile_ink);
-        int poster = x+21+(int)((detail>>5)&15);
-        /* One poster per repeating four-bay run; at most two are in view. */
-        if ((bay.cell & 3) == sw_posters.platform.bay)
-            sw_draw_poster(poster,y+19,&sw_slot_platform,sw_posters.platform);
+        /* Mortar starts at each bay's left edge; the advert recess
+         * occupies the unbroken upper tile course above passing cars. */
+        sw_line(x,y+9,x,y+63,SW_TILE_JOINT);
+        sw_line(x,y+41,x+63,y+41,SW_STEEL);
+        if ((bay.cell & 3) == sw_posters.platform.bay) {
+            ca_fm1_rect face = ca_fm1_mount_rect((ca_fm1_mount_pose){x,y,1},sw_face_platform);
+            sw_fill(face.left,face.top,face.right,face.bottom,SW_STEEL);
+            sw_draw_poster((ca_fm1_mount_pose){x,y,1},sw_face_platform,
+                           sw_anchor_platform_x,sw_anchor_platform_y,
+                           &sw_slot_platform,sw_posters.platform);
+        } else {
+            sw_line(x+32,y+10,x+32,y+22,SW_TILE_JOINT);
+            sw_line(x,y+23,x+63,y+23,SW_TILE_JOINT);
+        }
     }
     sw_lighting.before[0] = sw_geometry.count;
     sw_lighting.platform_top = y+6 > 0 ? sw_screen_y(y+6) : 0;
@@ -305,7 +334,7 @@ static void sw_platform(uint32_t phase, int y)
     sw_fill(0,y+SW_FLOOR,239,y+99,SW_SHADOW);
     sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_RAIL);
     sw_line(0,y+84,239,y+84,SW_MORTAR);
-    for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.x += 96) {
+    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128) {
         sw_geometry.cells++;
         sw_line(p.x,y+78,p.x-11,y+84,SW_RAIL);
     }
@@ -316,55 +345,35 @@ static void sw_platform(uint32_t phase, int y)
                          dim ? 56 : CA_FM1_LIGHT_H,0x77ff,dim ? 2 : CA_FM1_LIGHT_ALPHA);
         if (p.x >= SW_WIDTH) break; /* Only the wash reaches in from that bay. */
         sw_geometry.cells++;
-        sw_fill(x,y+10,x+6,y+80,SW_SHADOW);
+        sw_fill(x,y+10,x+6,y+SW_FLOOR,SW_SHADOW);
+        sw_fill(x-3,y+SW_FLOOR-3,x+9,y+SW_FLOOR,SW_STEEL);
         const uint8_t column_ink[] = {0,SW_STEEL,SW_MORTAR,SW_LIGHT};
         sw_art(&sw_column_recipe,x-5,y+10,1,column_ink);
     }
 }
 
-static void sw_storefront(int x, int y, uint32_t detail)
+static void sw_storefront(ca_fm1_mount_pose bay, unsigned mounted, uint32_t detail)
 {
-    if (detail & 1) {
-        sw_line(x+6,y+51,x+6,y+SW_FLOOR,SW_BRICK);
-        sw_line(x+57,y+51,x+57,y+SW_FLOOR,SW_BRICK);
-        sw_fill(x+6,y+49,x+57,y+55,SW_TAG);
-        for (int stripe = 11; stripe <= 31; stripe += 16)
-            sw_line(x+stripe,y+49,x+stripe-3,y+55,SW_LIGHT);
-        sw_fill(x+12,y+58,x+34,y+70,SW_BRICK);
-        sw_fill(x+13,y+59,x+33,y+69,SW_SHADOW);
-        sw_line(x+42,y+57,x+42,y+SW_FLOOR,SW_LIGHT);
+    int x = bay.x, y = bay.y;
+    int roof = mounted ? 23 : 23+(int)((detail>>4)&7);
+    sw_fill(x,y+roof,x+62,y+SW_FLOOR,SW_SHADOW);
+    sw_line(x,y+roof,x+62,y+roof,SW_BRICK);
+    sw_line(x,y+roof+2,x,y+SW_FLOOR,SW_BRICK);
+    sw_fill(x+1,y+74,x+62,y+77,SW_BRICK);
+    sw_fill(x+8,y+54,x+33,y+69,SW_TILE_LOW);
+    sw_line(x+20,y+54,x+20,y+69,SW_STEEL);
+    sw_fill(x+43,y+49,x+56,y+74,SW_STEEL);
+    sw_fill(x+45,y+51,x+54,y+74,SW_SHADOW);
+    sw_line(x+6,y+51,x+35,y+51,detail & 1 ? SW_TAG : SW_LIGHT);
+    if (mounted) {
+        ca_fm1_rect face = ca_fm1_mount_rect(bay,sw_face_street);
+        sw_fill(face.left,face.top,face.right,face.bottom,SW_BRICK);
+        sw_draw_poster(bay,sw_face_street,sw_anchor_street_x,sw_anchor_street_y,
+                       &sw_slot_street,sw_posters.street);
     } else {
-        sw_fill(x+24,y+49,x+41,y+71,SW_BRICK);
-        sw_fill(x+25,y+51,x+40,y+71,SW_SHADOW);
-        for (int step = 0; step < 3; step++)
-            sw_line(x+22-step*3,y+71+step*3,x+43+step*3,y+71+step*3,SW_BRICK);
-        sw_line(x+22,y+70,x+15,y+77,SW_LIGHT);
+        sw_fill(x+12,y+roof+6,x+24,y+roof+13,SW_RAIL);
+        sw_fill(x+42,y+roof+6,x+51,y+roof+13,SW_RAIL);
     }
-}
-
-static void sw_car(int x, int y, uint32_t detail)
-{
-    int roof = y+78-(int)(detail & 3);
-    sw_fill(x,y+83,x+44,y+89,SW_TAG);
-    sw_line(x,y+83,x+8,roof,SW_TAG);
-    sw_line(x+8,roof,x+30,roof,SW_TAG);
-    sw_line(x+30,roof,x+44,y+83,SW_TAG);
-    sw_line(x+18,roof,x+18,y+83,SW_LIGHT);
-    sw_fill(x+6,y+88,x+11,y+92,SW_MORTAR);
-    sw_fill(x+33,y+88,x+38,y+92,SW_MORTAR);
-    sw_line(x+41,y+84,x+44,y+84,SW_LIGHT);
-}
-
-static void sw_bike(int x, int y)
-{
-    sw_fill(x,y+86,x+5,y+90,SW_STEEL);
-    sw_fill(x+18,y+86,x+23,y+90,SW_STEEL);
-    sw_line(x+3,y+87,x+8,y+81,SW_LIGHT);
-    sw_line(x+8,y+81,x+16,y+81,SW_LIGHT);
-    sw_line(x+16,y+81,x+21,y+87,SW_LIGHT);
-    sw_line(x+3,y+87,x+12,y+87,SW_LIGHT);
-    sw_line(x+12,y+87,x+16,y+81,SW_LIGHT);
-    sw_line(x+16,y+81,x+19,y+79,SW_STEEL);
 }
 
 static void sw_street(uint32_t phase, int y)
@@ -377,43 +386,15 @@ static void sw_street(uint32_t phase, int y)
     }
     for (sw_strip p = sw_first(phase * 16u >> 16,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
         sw_geometry.cells++;
-        int x = p.x;
-        uint32_t detail = sw_detail(SW_STREET,p.cell,4,0);
-        int roof = 23+(int)((detail>>3)&15), right = x+55+(int)((detail>>9)&7);
-        int poster_wall = (p.cell & 3) == sw_posters.street.bay;
-        /* Reserve a solid inset above the awning and left of the second window. */
-        if (poster_wall && roof > 25) roof = 25;
-        sw_fill(x,y+roof,right,y+SW_FLOOR,SW_SHADOW);
-        sw_line(x,y+roof,right,y+roof,SW_BRICK);
-
-        sw_line(right,y+roof,right+4,y+roof+4,SW_BRICK);
-        for (int n = poster_wall; n < 2; n++) {
-            int w = x+11+n*26;
-            sw_fill(w,y+roof+6,w+7,y+roof+12,SW_RAIL);
-        }
-        sw_storefront(x,y,detail);
+        sw_storefront((ca_fm1_mount_pose){p.x,y,1},(p.cell & 3) == sw_posters.street.bay,
+                      sw_detail(SW_STREET,p.cell,4,0));
     }
+    sw_fill(0,y+SW_FLOOR,239,y+84,SW_MORTAR);
     sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_STEEL);
-    sw_line(0,y+82,239,y+82,SW_MORTAR);
+    sw_line(0,y+84,239,y+84,SW_RAIL);
     sw_line(0,y+93,239,y+93,SW_MORTAR);
-}
-
-static void sw_street_details(uint32_t phase, int y, unsigned limit)
-{
-    if (y >= 100 || y + 93 < 0) return;
-    for (sw_strip p = sw_first(phase * 16u >> 16,64); p.x < SW_WIDTH; p.cell++, p.x += 64) {
-        if ((p.cell & 3) == sw_posters.street.bay &&
-            sw_geometry.count + sw_poster_max_strokes <= limit)
-            sw_draw_poster(p.x+5,y+29,&sw_slot_street,sw_posters.street);
-    }
-    for (sw_strip p = sw_first(phase * 24u >> 16,96); p.x < SW_WIDTH; p.cell++, p.x += 96) {
-        sw_geometry.cells++;
-        uint32_t detail = sw_detail(SW_STREET,p.cell,4,41);
-        int x = p.x+10+(int)((detail>>3)&31);
-        if (sw_geometry.count + SW_CURB_STROKES > limit) continue;
-        if ((detail & 3) == 3) sw_bike(x,y);
-        else if (detail & 1) sw_car(x,y,detail);
-    }
+    for (sw_strip p = sw_first(phase*SW_WALK >> 16,128); p.x < SW_WIDTH; p.x += 128)
+        sw_line(p.x+64,y+SW_FLOOR,p.x+58,y+84,SW_STEEL);
 }
 
 static void sw_street_lamps(uint32_t phase, int y)
@@ -423,7 +404,8 @@ static void sw_street_lamps(uint32_t phase, int y)
         int x = p.x+35+(int)(sw_detail(SW_STREET,p.cell,4,91)&31);
         sw_receive_light(1,x+12,sw_screen_y(y+38),72,60,0xfe45,3);
         sw_geometry.cells++;
-        sw_line(x,y+79,x,y+40,SW_STEEL);
+        sw_fill(x-3,y+SW_FLOOR,x+3,y+80,SW_STEEL);
+        sw_line(x,y+SW_FLOOR,x,y+40,SW_STEEL);
         sw_line(x,y+40,x+9,y+37,SW_STEEL);
         sw_line(x+9,y+38,x+15,y+38,SW_LIGHT);
     }
@@ -431,9 +413,6 @@ static void sw_street_lamps(uint32_t phase, int y)
 
 /* Upper district replaces the street. Width/stride bounds include the
  * partially visible cell at either edge, and cover either viewport. */
-enum { SW_WATERFRONT_STROKES = 8 + 2*NELEM(sw_skyline_segments) +
-    3*2 + 3*(5 + NELEM(sw_plinth_segments)) + 3*(2 + NELEM(sw_pier_segments)) + 3 };
-_Static_assert(SW_WATERFRONT_STROKES <= 86, "waterfront replaces street geometry");
 _Static_assert(sizeof sw_pier_segments + sizeof sw_pier_palette +
                sizeof sw_skyline_segments + sizeof sw_skyline_palette +
                sizeof sw_plinth_segments + sizeof sw_plinth_palette <= 512,
@@ -445,8 +424,8 @@ static void sw_waterfront(uint32_t phase, int y)
     sw_fill(0,y,239,y+54,SW_SKY);
     sw_fill(0,y+55,239,y+73,SW_WATER);
     sw_line(0,y+55,239,y+55,SW_STEEL);
-    sw_fill(0,y+74,239,y+93,SW_MORTAR);
-    sw_line(0,y+77,239,y+77,SW_TILE_LOW);
+    sw_fill(0,y+SW_FLOOR,239,y+93,SW_MORTAR);
+    sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_TILE_LOW);
     sw_line(0,y+84,239,y+84,SW_SHADOW);
     sw_line(0,y+70,239,y+70,SW_STEEL);
     sw_line(0,y+64,239,y+64,SW_STEEL);
@@ -474,38 +453,44 @@ static void sw_waterfront(uint32_t phase, int y)
         sw_line(x+10,y+67,x+23,y+67,SW_STEEL);
     }
     int walk = phase*SW_WALK >> 16;
-    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
-        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,4,91);
-        int lamp = p.x+40+(int)(detail & 31), tag = p.x+8+(int)((detail >> 8) & 15);
-        const uint8_t graffiti[] = {0,detail & 64 ? SW_TAG : SW_LIGHT,SW_STEEL,SW_GLINT};
-        if (detail & 512)
-            sw_fill(p.x+90,y+59,p.x+116,y+76,SW_SHADOW);
-        else
-            sw_line(p.x+95,y+62,p.x+95,y+76,SW_STEEL);
-        sw_fill(tag,y+66,tag+36,y+77,SW_SHADOW);
-        sw_art(&sw_plinth_recipe,tag,y+66,1,graffiti);
-        sw_receive_light(1,lamp+5,sw_screen_y(y+51),72,48,0xfe45,3);
+    sw_strip first = sw_first(walk,128);
+    /* Draw the opaque architecture after wash replay. The lamp lens is
+     * twelve local units left of the pier center, on its side bracket. */
+    for (sw_strip p = first; p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        int pier = p.x+27+(int)(sw_detail(SW_WATERFRONT,p.cell,4,37)&15);
+        sw_receive_light(1,pier-12,sw_screen_y(y+48),72,48,0xfe45,3);
     }
-
     sw_lighting.before[1] = sw_geometry.count;
-    for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
-        int x = p.x+40+(int)(sw_detail(SW_WATERFRONT,p.cell,4,91)&31);
-        sw_line(x,y+77,x,y+50,SW_STEEL);
-        sw_line(x,y+50,x+7,y+47,SW_STEEL);
-        sw_fill(x+3,y+48,x+12,y+51,SW_RAIL);
-    }
-
-    /* Near opaque girders and supports replay after the light band. */
-    sw_fill(0,y+5,239,y+27,SW_SHADOW);
-    sw_line(0,y+10,239,y+10,SW_STEEL);
-    sw_line(0,y+24,239,y+24,SW_STEEL);
-    const uint8_t pier[] = {0,SW_STEEL,SW_MORTAR,SW_RAIL};
-    for (sw_strip p = sw_first(phase*48u >> 16,128); p.x < SW_WIDTH; p.x += 128, p.cell++) {
-        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,8,37);
-        int x = p.x+26+(int)(detail&15);
-        sw_fill(x+9,y+24,x+28,y+72,SW_SHADOW);
-        sw_line(p.x+10,y+10,p.x+116,y+24,SW_MORTAR);
-        sw_art(&sw_pier_recipe,x,y+20,1,pier);
+    const uint8_t graffiti[] = {0,SW_TAG,SW_STEEL,SW_GLINT};
+    for (sw_strip p = first; p.x < SW_WIDTH; p.x += 128, p.cell++) {
+        uint32_t detail = sw_detail(SW_WATERFRONT,p.cell,4,37);
+        int pier = p.x+27+(int)(detail & 15);
+        int head = y+21, foot = y+SW_FLOOR;
+        /* Each cap lies inside its deck bay. Horizontal chord ends share
+         * a pixel at the underlying cell boundary; the diagonal shares
+         * the actual jittered cap socket, not the cell's nominal center. */
+        sw_fill(p.x,y+5,p.x+127,head,SW_SHADOW);
+        sw_line(p.x,y+9,p.x+128,y+9,SW_STEEL);
+        sw_line(p.x,head,p.x+128,head,SW_STEEL);
+        SW_OBSERVE(SW_OBS_DECK,p.cell,p.x,y+9,p.x+127,head);
+        SW_OBSERVE(SW_OBS_BRACE,p.cell,pier,head,p.x+127,y+9);
+        sw_line(pier,head,p.x+127,y+9,SW_MORTAR);
+        sw_fill(pier-11,head,pier+11,head+4,SW_STEEL);
+        sw_fill(pier-7,head+5,pier+7,foot-3,SW_SHADOW);
+        sw_line(pier-7,head+5,pier-7,foot-3,SW_STEEL);
+        SW_OBSERVE(SW_OBS_PIER,p.cell,pier,head,pier,foot-3);
+        int shoe = foot;
+#ifdef BGIRL_SUBWAY_SPATIAL_NEGATIVE_CONTROL
+        shoe += 3;
+#endif
+        SW_OBSERVE(SW_OBS_SHOE,p.cell,pier-13,shoe-3,pier+13,shoe);
+        sw_fill(pier-13,shoe-3,pier+13,shoe,SW_STEEL);
+        sw_line(pier-12,y+48,pier-7,y+44,SW_STEEL);
+        sw_fill(pier-15,y+47,pier-10,y+49,SW_RAIL);
+        if (detail & 512) {
+            sw_fill(p.x+72,y+66,p.x+114,foot,SW_SHADOW);
+            sw_art(&sw_plinth_recipe,p.x+74,y+66,1,graffiti);
+        }
     }
 }
 
@@ -524,12 +509,19 @@ static int sw_eye(sw_route route)
 
 static void sw_stairs(int x, sw_place from, sw_place to, int eye)
 {
-    if (x+64 < 0 || x >= SW_WIDTH) return;
+    if (x+72 < 0 || x-8 >= SW_WIDTH) return;
     int y = SW_FLOOR + sw_elevation(from) - eye;
     int rise = sw_elevation(to) - sw_elevation(from);
+    /* Short horizontal thresholds meet the first tread and the last
+     * riser. They replay over the aperture and both scene coverings. */
+    sw_line(x-8,y,x,y,SW_RAIL);
+    sw_line(x+64,y+rise,x+72,y+rise,SW_RAIL);
+    SW_OBSERVE(SW_OBS_LANDING,x,x,y,x+64,y+rise);
     for (int step = 0; step < 8; step++) {
         int left = x+8*step, a = y+rise*step/8, b = y+rise*(step+1)/8;
         sw_fill(left,a < b ? a-17 : b-17,left+7,a > b ? a+2 : b+2,SW_SHADOW);
+        if (step == 0 || step == 7)
+            SW_OBSERVE(SW_OBS_TREAD,x,left,a,left+8,step == 7 ? b : a);
         sw_line(left,a,left+8,a,SW_RAIL);
         /* Every other riser also supports the handrail. The post and
          * riser share a column and meet, so emit their union once. */
@@ -560,23 +552,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_lighting.count[0] = sw_lighting.count[1] = 0;
     if (district == SW_STREET) sw_street(local,-eye);
     sw_platform(local,SW_RISE-eye);
-    /* Mandatory visible maxima: street 86 (9 skyline + 5*13 facades +
-     * 3 curb lines + 3*3 lamps); platform is the sum below.
-     * Only one 26-stroke stair bay intersects during either transition.
-     * Two can intersect only near the loop seam, with no visible platform.
-     * Reserve lamps and stairs before accepting whole optional motifs.
-     * The street details are vertically separate from the platform. */
-    enum {
-        SW_PLATFORM_STROKES = 4 + 5*NELEM(sw_wall_segments) +
-            2*sw_poster_max_strokes + 3*(1 + NELEM(sw_car_segments)) +
-            4 + 3 + 3*(1 + NELEM(sw_column_segments))
-    };
-    _Static_assert(86 + SW_PLATFORM_STROKES + SW_STAIR_STROKES <= SW_CAP,
-                   "shared landing budget");
-    _Static_assert(86 + 2*SW_STAIR_STROKES <= SW_CAP, "street seam budget");
     if (district == SW_STREET) {
-        unsigned stairs = route.place == route.target ? 2*SW_STAIR_STROKES : SW_STAIR_STROKES;
-        sw_street_details(local,-eye,SW_CAP-stairs-SW_LAMP_STROKES);
         sw_lighting.before[1] = sw_geometry.count;
         sw_street_lamps(local,-eye);
     } else {

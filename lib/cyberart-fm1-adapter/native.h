@@ -92,6 +92,38 @@ typedef struct { int32_t x, y, z; } ca_fm1_point3;
 typedef struct { int32_t x0, y0, x1, y1; } ca_fm1_pixels;
 typedef struct { int32_t near_z, far_z, w, h, cx, cy, fx, fy; } ca_fm1_camera;
 
+/* Repeating planar parent. The signed slot identifies the unwrapped copy;
+ * use its floor-modulo period for casting, never a clipped screen position.
+ * Coordinates are native horizontal columns and caller-defined vertical units.
+ * Scale is integral (1 in the static catalog); children do not wrap again. */
+typedef struct { int cell, x; } ca_fm1_strip;
+typedef struct { int x, y, scale; } ca_fm1_mount_pose;
+typedef struct { int left, top, right, bottom; } ca_fm1_rect;
+
+static inline ca_fm1_strip ca_fm1_first(int travel, int pitch)
+{
+    int rem = travel % pitch;
+    if (rem < 0) rem += pitch;
+    return (ca_fm1_strip){(travel-rem)/pitch,-rem};
+}
+
+static inline ca_fm1_rect ca_fm1_mount_rect(ca_fm1_mount_pose pose, ca_fm1_rect rect)
+{
+    return (ca_fm1_rect){
+        pose.x + rect.left * pose.scale, pose.y + rect.top * pose.scale,
+        pose.x + rect.right * pose.scale, pose.y + rect.bottom * pose.scale
+    };
+}
+
+/* Inclusive raster rectangles. An empty intersection has reversed bounds. */
+static inline ca_fm1_rect ca_fm1_intersect(ca_fm1_rect a, ca_fm1_rect b)
+{
+    return (ca_fm1_rect){
+        a.left > b.left ? a.left : b.left, a.top > b.top ? a.top : b.top,
+        a.right < b.right ? a.right : b.right, a.bottom < b.bottom ? a.bottom : b.bottom
+    };
+}
+
 static inline int32_t ca_fm1_lerp(int32_t a, int32_t b, int32_t n, int32_t d)
 {
     return a + (int32_t)((int64_t)(b - a) * n / d);
