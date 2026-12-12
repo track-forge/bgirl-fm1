@@ -407,3 +407,61 @@ tests/subway-cost.sh PARENT NEGATIVE_OUT --grounded --paint-negative-control
 
 Do not interpret paint timings or sampled AudioWorklet load as device
 deadlines or hardware fit.
+
+## Anchored travel (#124)
+
+Parent: PR #123 at `3ad4d2f3d5d5d3d1e09b8b9ddb5015acefffa15d`.
+The scenic route still wraps at 32 bars. These are route-distance windows at
+the middle speed, not changes to transport, song timing or beat cues:
+
+| Route bars | Link |
+| --- | --- |
+| 0.25–0.75 | STREET → ROOM (IN) |
+| 1.25–1.75 | ROOM → STREET (OUT, same threshold) |
+| 2–4 | STREET → PLATFORM (DOWN) |
+| 12–14 | PLATFORM → WATERFRONT (UP) |
+| 14.5–15.5 | WATERFRONT → STREET (OVER) |
+| 16.5–17.5 | STREET → WATERFRONT (OVER) |
+| 18–20 | WATERFRONT → PLATFORM (DOWN) |
+| 28–30 | PLATFORM → STREET (UP) |
+
+Endpoints are indexed by stable socket names in `ui_subway.c`. The owner
+kind identifies a flight bay, grade pier or shop module. X is bay origin
+plus a signed socket offset in LCD columns in a 1536-column ring. Floor
+Y increases downward in viewport hundredths: 78 at grade and 172 on the
+platform. Aperture top/bottom are floor-relative; width is in LCD columns.
+Layer names specify the upper walk, lower walk or bounded fixture. Match
+opposed facings, owner, usable aperture and a shared grade datum or a
+nonzero stair rise. A link owns the pair and treatment; a leg selects the
+link and direction, with start/end in quarter-bars. The renderer never
+chooses a destination from a direction or floor.
+
+For a new place, supply its scene builder and ownership datum, add its
+socket(s) at the walk surface, reference them in a physical link and put
+that link in the schedule. Keep neighboring legs continuous in place, keep
+the loop closed, and re-use the same link for a physical reverse leg.
+When extending upper domains, use the projected bay boundary and clip
+cover, not the scheduled leg's time. The remote ends of the two waterfront
+domains lie beyond the stair approaches and are hidden underground.
+Geometry uses the same camera X/eye before, during and after travel. The
+grounded pier covers the dividing column while both districts can already
+be seen on their own side. The fixture is a bounded storefront insert;
+its threshold and reveal remain visible on approach and exit. Washes
+are clipped to their receiving domain and replay before opaque foreground
+pieces. Musical accents do not use this coordinate transform.
+
+Use the native compile above. Add `-DBGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL`
+to require exit 1 with `Broken connection: grade floor contact mismatch`;
+the detached-pier negative control is independent. Chromium capture JSON
+records both music phase and the painted route distance, leg labels, and
+the in-flight control samples. Compare parent door and grade windows as
+**no corresponding crossing**, not as equivalent parent transitions.
+
+```sh
+tests/subway-cost.sh PARENT OUT --transitions
+tests/subway-cost.sh PARENT NEGATIVE_OUT --transitions --paint-negative-control
+```
+
+Keep the two local build trees and output paths separate. The frozen
+qualification logs and original LCD sequences are indexed in the
+Powderline handoff. Technical checks do not grant art or device signoff.

@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #define BGIRL_SUBWAY_LIGHT_TEST
+#define BGIRL_SUBWAY_ROUTE_TEST
 #define BGIRL_STAGE_RENDER_MAIN stage_full_main
 #include "stage-full-render.c"
 
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
 typedef struct { int kind, id, x, y, xx, yy; } observed_rect;
-static observed_rect observed[48];
+static observed_rect observed[96];
 static unsigned observations;
 static int observe_geometry;
 
@@ -30,7 +31,7 @@ static void check_attachments(int h)
     unsigned posters = 0, piers = 0, motion = 0;
     observe_geometry = 1;
     subway_seed = 0x106;
-    const unsigned bars[] = {0,5,15,31,32};
+    const unsigned bars[] = {0,5,14,18,31,32};
     for (unsigned k = 0; k < NELEM(bars); k++) {
         observed_rect previous = {0};
         int has_previous = 0;
@@ -60,9 +61,9 @@ static void check_attachments(int h)
                     observed_rect s = witness(i,SW_OBS_SHOE,a.id);
                     assert(b.x == p.x && b.y == p.y && b.xx == a.xx && b.yy == a.y);
                     if (s.x >= 0 && s.xx < 240 && s.yy < h) {
-                        if (abs(s.y-p.yy) > 1 || s.yy != 78*h/100) {
+                        if (abs(s.y-p.yy) > 1 || s.yy != (78-sw_eye(sw_journey(phase)))*h/100) {
                             fprintf(stderr,"Pier shoe attachment failure: shaft=%d shoe=%d floor=%d\n",
-                                    p.yy,s.y,78*h/100);
+                                    p.yy,s.y,(78-sw_eye(sw_journey(phase)))*h/100);
                             exit(1);
                         }
                         assert(s.x < p.x && p.x < s.xx);
@@ -73,13 +74,16 @@ static void check_attachments(int h)
         }
     }
     unsigned stairs = 0;
-    for (unsigned e = 0; e < NELEM(sw_edges); e++) {
-        unsigned bar = sw_edges[e].bar;
-        for (unsigned step = 0; step <= 2; step++) {
-            unsigned phase = (bar+step)*SW_BAR - (step == 2);
-            observations = 0;
-            sw_scene(phase,h,sw_journey(phase));
-            int x = step == 0 ? 120 : step == 1 ? 88 : 57;
+    for (unsigned e=0; e<NELEM(sw_legs); e++) {
+        const sw_leg *leg=sw_legs+e;
+        const sw_link *link=sw_links+leg->link;
+        if (link->treatment != SW_STAIRS) continue;
+        for (unsigned step=0; step<=2; step++) {
+            unsigned phase=(leg->start+4*step)*(SW_BAR/4)-(step==2);
+            observations=0;
+            sw_route route=sw_journey(phase);
+            sw_scene(phase,h,route);
+            int x=sw_relative(sw_world_x(sw_ends+link->a),route);
             observed_rect l = witness(0,SW_OBS_LANDING,x);
             observed_rect first = witness(0,SW_OBS_TREAD,x);
             observed_rect last = first;
@@ -88,8 +92,7 @@ static void check_attachments(int h)
                     last = observed[i];
             assert(first.x == l.x && first.y == l.y);
             assert(last.xx == l.xx && last.yy == l.yy);
-            assert(l.y == (78 + (sw_edges[e].from == SW_PLATFORM ? 94 : 0)
-                          - sw_eye(sw_journey(phase)))*h/100);
+            assert(l.y == (sw_ends[link->a].floor-route.eye)*h/100);
             stairs++;
         }
     }
@@ -116,8 +119,12 @@ static unsigned peak_lights, peak_visited, peak_blended, peak_rows, peak_band_vi
 
 static void check_light_counts(void)
 {
-    unsigned lights = sw_lighting.count[0] + sw_lighting.count[1];
-    assert(sw_lighting.count[0] <= 3 && sw_lighting.count[1] <= 3);
+    unsigned lights=0;
+    assert(!sw_lighting.overflow);
+    for (unsigned i=0; i<SW_LIGHT_LAYERS; i++) {
+        assert(sw_lighting.count[i]<=SW_LIGHTS_PER_LEVEL);
+        lights+=sw_lighting.count[i];
+    }
     if (lights > peak_lights) peak_lights = lights;
 }
 
@@ -242,7 +249,7 @@ static void check_rendered_contacts(void)
     for (unsigned frame = 0; frame < 8; frame++) {
         observations = 0;
         ui.force = 1;
-        subway_frame(15*SW_BAR + frame*8192,0x106);
+        subway_frame(14*SW_BAR + frame*4096,0x106);
         for (unsigned j = 0; j < observations; j++) {
             observed_rect a = observed[j];
             if (a.kind != SW_OBS_SHOE || a.x < 0 || a.xx >= 240 ||
@@ -516,7 +523,7 @@ static void check_light_pixels(int large)
     static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
                                      5u<<16, 7u<<16, 12u<<16, 13u<<16,
                                      14u<<16, 15u<<16, 18u<<16, 19u<<16};
-    unsigned lit_pixels[2] = {0,0}, edge = 0, cross_band = 0;
+    unsigned lit_pixels[SW_LIGHT_LAYERS] = {0,0}, edge = 0, cross_band = 0;
     unsigned palettes = 0, platform_strengths = 0;
     for (unsigned palette = 0; palette < NPALETTES; palette++) {
         stage_setup(0);
@@ -536,7 +543,7 @@ static void check_light_pixels(int large)
             sw_light_disabled = 0;
             subway_frame(phases[k],0x106);
             assert(geometry == fnv(1,sw_geometry.stroke,sw_geometry.count*sizeof(sw_stroke)));
-            for (unsigned layer = 0; layer < 2; layer++) {
+            for (unsigned layer = 0; layer < SW_LIGHT_LAYERS; layer++) {
                 for (unsigned j = 0; j < sw_lighting.count[layer]; j++) {
                     ca_fm1_light l = sw_lighting.light[layer][j];
                     if (!layer) platform_strengths |= 1u << l.strength;
@@ -545,7 +552,7 @@ static void check_light_pixels(int large)
                         cross_band |= l.y < (int)cut && l.y + l.h > (int)cut;
                 }
             }
-            for (unsigned pass = 0; pass < 2; pass++) {
+            for (unsigned pass = 0; pass < SW_LIGHT_LAYERS; pass++) {
                 for (unsigned top = 0; top < graph_h(); top = cv_end) {
                     cv_band(240,graph_h(),0,top);
                     cv_oy = 0;
@@ -563,8 +570,8 @@ static void check_light_pixels(int large)
                         int layer = -1;
                         unsigned alpha = 0;
                         uint16_t tint = 0;
-                        for (unsigned a = 0; a < 2; a++) {
-                            if (!a && y < sw_lighting.platform_top) continue;
+                        for (unsigned a = 0; a < SW_LIGHT_LAYERS; a++) {
+                            if ((!a && y < sw_lighting.platform_top) || x<sw_lighting.left[a] || x>=sw_lighting.right[a]) continue;
                             for (unsigned j = 0; j < sw_lighting.count[a]; j++) {
                                 ca_fm1_light light = sw_lighting.light[a][j];
                                 unsigned coverage = ca_fm1_light_alpha(light,x,y);
@@ -577,7 +584,7 @@ static void check_light_pixels(int large)
                         }
                         if (layer != (int)pass && (layer >= 0 || pass)) continue;
                         uint16_t expected = unlit[at];
-                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < (phases[k] >= 14u*65536 && phases[k] < 18u*65536 ? 114 : 89) && y >= 4 && y < 22)) {
+                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < 114 && y >= 4 && y < 22)) {
                             if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
                                 tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
                             uint16_t old = swap16(expected);
@@ -601,13 +608,60 @@ static void check_light_pixels(int large)
         palettes += changed_under_theme > 100;
     }
     assert(platform_strengths == ((1u << 2) | (1u << CA_FM1_LIGHT_ALPHA)));
-    assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1]);
+    assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1] && lit_pixels[2]);
     printf("Light masks large=%d themes=%u platform=%u street=%u edge=%u cross_band=%u\n",
            large,palettes,lit_pixels[0],lit_pixels[1],edge,cross_band);
 }
 
+static int check_route(void)
+{
+    sw_endpoint ends[NELEM(sw_ends)];
+    memcpy(ends,sw_ends,sizeof ends);
+#ifdef BGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL
+    ends[WATER_OVER].floor++;
+    if (sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_CONTACT) {
+        fputs("Broken connection: grade floor contact mismatch\n",stderr);
+        return 1;
+    }
+    abort();
+#else
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_VALID);
+    ends[ROOM_DOOR].facing=1;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_FACING);
+    ends[ROOM_DOOR]=sw_ends[ROOM_DOOR];
+    ends[ROOM_DOOR].width=0;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_APERTURE);
+    ends[ROOM_DOOR]=sw_ends[ROOM_DOOR];
+    ends[ROOM_DOOR].owner=SW_PIER;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_ENDPOINT);
+    for (unsigned i=0; i<NELEM(sw_legs); i++) {
+        const sw_leg *leg=sw_legs+i;
+        const sw_link *link=sw_links+leg->link;
+        const sw_endpoint *a=sw_ends+(leg->reverse?link->b:link->a);
+        const sw_endpoint *b=sw_ends+(leg->reverse?link->a:link->b);
+        unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
+        sw_route entry=sw_journey(start), mid=sw_journey((start+end)/2), arrival=sw_journey(end);
+        assert(entry.place==a->place && entry.x==sw_world_x(a) && entry.eye==a->floor-SW_FLOOR);
+        assert(mid.leg==leg && mid.place==a->place && mid.target==b->place);
+        assert(mid.progress==SW_BAR/2 && mid.eye==(a->floor+b->floor)/2-SW_FLOOR);
+        assert(arrival.place==b->place && arrival.x==sw_world_x(b) && arrival.eye==b->floor-SW_FLOOR);
+        const unsigned bounds[]={start,end};
+        for (unsigned j=0; j<NELEM(bounds); j++) {
+            sw_route p=sw_journey(bounds[j]-1), q=sw_journey(bounds[j]), r=sw_journey(bounds[j]+1);
+            assert(abs(p.x-q.x)<=1 && abs(q.x-r.x)<=1);
+            assert(abs(p.eye-q.eye)<=1 && abs(q.eye-r.eye)<=1);
+        }
+    }
+    assert(sw_journey(SW_LOOP).place==SW_STREET && sw_journey(SW_LOOP).x==0);
+    assert(SW_WORLD-sw_journey(SW_LOOP-1).x<=1);
+    puts("Authored graph and route boundary continuity PASS");
+    return 0;
+#endif
+}
+
 int main(int argc, char **argv)
 {
+    if (check_route()) return 1;
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
     check_attachments(220);
     check_attachments(102);
@@ -760,17 +814,6 @@ int main(int argc, char **argv)
             }
         }
 #endif
-        for (unsigned i = 0; i < NELEM(sw_edges); i++) {
-            const sw_edge *edge = &sw_edges[i];
-            uint32_t start = edge->bar * SW_BAR;
-            sw_route middle = sw_journey(start + SW_BAR);
-            assert(middle.place == edge->from && middle.target == edge->to);
-            assert(middle.progress == SW_BAR/2 && sw_eye(middle) == SW_RISE/2);
-            assert(sw_eye(sw_journey(start)) == sw_elevation(edge->from));
-            assert(sw_journey(start + 2*SW_BAR).place == edge->to);
-            assert(sw_eye(sw_journey(start + 2*SW_BAR)) == sw_elevation(edge->to));
-        }
-        assert(sw_journey(SW_LOOP).place == SW_STREET);
         song.playing = 0;
         (void)subway_frame(phases[7],0x106u);
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();

@@ -865,6 +865,9 @@ EXPORT uint32_t web_bgirl_crew_info(uint32_t field)
     case 27:return subway_graph.paints;
     case 28:return graph_y();
     case 29:return graph_h();
+    case 30:return subway_ui.distance;
+    case 31:return subway_ui.rate;
+    case 32:return song.g[G_BPM];
     default:return 0;
     }
 }
