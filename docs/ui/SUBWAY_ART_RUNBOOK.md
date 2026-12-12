@@ -332,3 +332,21 @@ trees use the place ABI and long profile. For modest capture size use
 0x106 (record/crown), 0x107 (crown/record), and 0x10a (bolt/bolt), in street /
 platform order. Replay 0x106 from a fresh launch. The native capture is fixed
 phase; compare the browser's stopped frames, not asynchronous moving samples.
+
+### Poster qualification measurements
+
+At runtime revision `26c2a8a`, native sweeps in both LCD modes peaked at
+163 emitted strokes, zero drops, six light contributors, 8,630 visited /
+blended pixels and nine band visits. RGB565 captures of repeated seed 0x106
+were byte-for-byte identical. The cast table and viewport changes consume
+no audio state. Actual Cyberart Chromium cart tests compared 26,920 and
+30,365 opaque pixels for record and bolt, respectively; their mean maximum
+channel difference from independently decoded SVG was 14.
+
+Five alternating exact-parent rounds passed all eight p50/p95 busy-paint
+tests; every SUBWAY standard/gesture comparison observed all 32 route bars.
+Each 50,331,648-byte PCM and 3,840-byte project comparison was exact.
+Linked host .text / .rodata grew by 320 / 288 bytes, .data and .bss did
+not grow, and WASM grew by 512 bytes. GCC reported a bounded draw frame
+of 272 B instead of 256 B and a new bounded poster helper at 48 B.
+These are host/browser comparisons, not physical-device timing or RAM claims.
