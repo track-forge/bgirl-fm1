@@ -255,12 +255,11 @@ static void check_shop_raster(void)
             uint32_t phase=frame*SW_BAR/8;
             ui.force=1;
             subway_frame(phase,seed);
-            int x=64-sw_journey(phase).x/2;
-            /* Independent expected facade displacement at the authored midpoint. */
-            x+=12;
+            int x=SW_ROOM_CELL*SW_STORE_BAY-sw_store_scroll(
+                sw_journey(phase).x*(SW_BAR/SW_WALK));
             if (previous>=0 && x!=previous) motions++;
             previous=x;
-            assert(crossing_pixel(x,66)==brick); /* owning facade edge */
+            assert(crossing_pixel(x,33)==brick); /* owning facade edge */
             if (crossing_pixel(x+3,27)==brick) mounted++;
             if (crossing_pixel(x+45,63)!=steel || crossing_pixel(x+49,72)!=tile ||
                 crossing_pixel(x+54,64)!=shadow || crossing_pixel(x+54,78)!=rail ||
