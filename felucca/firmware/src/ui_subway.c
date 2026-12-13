@@ -791,10 +791,22 @@ static int sw_door_depth(const sw_endpoint *a, const sw_endpoint *b, sw_route ro
         ? clamp(depth,0,sw_world_x(b)-contact) : 0;
 }
 
-static void sw_room(const sw_endpoint *a, const sw_endpoint *b, int depth)
+/* Project the near face from the same jamb as the opening. As the wall
+ * approaches, its lintel, cheeks and apron overtake the exterior. The
+ * depth at which it becomes opaque is a property of the projected bounds,
+ * not a switch at the ROOM landing. OUT traces the same bounds backwards. */
+typedef struct { int l,r,top,bottom; } sw_door_rect;
+
+static sw_door_rect sw_door_surround(const sw_endpoint *a, int shift, int depth)
 {
-    int span=sw_world_x(b)-sw_grade_x(a,b);
-    int shift=depth*SW_WIDTH/span;
+    int shop_left=SW_WIDTH/2-SW_ROOM_JAMB-sw_links[SIDE_DOOR].cover;
+    return (sw_door_rect){shop_left-shift,shop_left+62+shift,
+                         a->floor-SW_FLOOR+16-depth*2,a->floor-1+depth*2};
+}
+
+static void sw_room(const sw_endpoint *a, int span, int depth, int shift,
+                    sw_door_rect surround)
+{
     int l=SW_WIDTH/2-shift, r=SW_WIDTH/2+a->width+shift;
 #ifdef BGIRL_SUBWAY_DOOR_DRIFT_CONTROL
     l-=12; r-=12;
@@ -802,7 +814,7 @@ static void sw_room(const sw_endpoint *a, const sw_endpoint *b, int depth)
     int floor=a->floor, top=floor+a->top-depth*48/span;
     int bottom=floor+depth*24/span;
     int beam=top+8, back=floor-11;
-    if (!depth) return;
+    sw_fill(surround.l,surround.top,surround.r,surround.bottom,SW_SHADOW);
     int left=l<0?0:l, right=r>=SW_WIDTH?SW_WIDTH-1:r;
     sw_fill(left,top,right,back,SW_TILE_LOW);
     sw_fill(left,top,right,beam,SW_SHADOW);
@@ -957,8 +969,12 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     const sw_link *door=sw_links+SIDE_DOOR;
     const sw_endpoint *outside=sw_ends+door->a, *inside=sw_ends+door->b;
     int depth=sw_door_depth(outside,inside,route);
-    if (depth == sw_world_x(inside)-sw_grade_x(outside,inside)) {
-        sw_room(outside,inside,depth);
+    int span=sw_world_x(inside)-sw_grade_x(outside,inside);
+    int shift=depth*SW_WIDTH/span;
+    sw_door_rect surround=sw_door_surround(outside,shift,depth);
+    if (depth && surround.l<=0 && surround.r>=SW_WIDTH-1 &&
+        surround.top<=0 && surround.bottom>=99) {
+        sw_room(outside,span,depth,shift,surround);
         return;
     }
     if (eye < SW_FLOOR+15)
@@ -983,7 +999,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
         else if (link->treatment==SW_GRADE)
             sw_grade_gate(a,b,link,route);
     }
-    if (depth) sw_room(outside,inside,depth);
+    if (depth) sw_room(outside,span,depth,shift,surround);
 }
 
 /* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum

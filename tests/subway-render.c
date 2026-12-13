@@ -318,6 +318,33 @@ static int check_door_path(const char *out, uint32_t seed, int large)
     return failed;
 }
 
+/* Compare final LCD pixels immediately across the depth cutoff, not
+ * just the jamb and sill. These rows avoid the travel label and HUD. */
+static int check_door_boundary(const char *out, uint32_t seed, int large)
+{
+    int failed=0;
+    for (unsigned reverse=0; reverse<2; reverse++) {
+        const sw_leg *leg=sw_legs+reverse;
+        uint32_t edge=(reverse ? leg->start : leg->end)*(SW_BAR/4);
+        uint16_t before[2][240];
+        const int rows[]={0,98};
+        door_frame(out,seed,large,reverse?"out-edge":"in-edge",0,edge-1);
+        for (unsigned row=0; row<NELEM(rows); row++)
+            for (int x=0; x<240; x++) before[row][x]=crossing_pixel(x,rows[row]);
+        door_frame(out,seed,large,reverse?"out-edge":"in-edge",1,edge+1);
+        unsigned changed[2]={0};
+        for (unsigned row=0; row<NELEM(rows); row++)
+            for (int x=0; x<240; x++)
+                changed[row]+=before[row][x]!=crossing_pixel(x,rows[row]);
+        if (changed[0] || changed[1] || before[0][120]==before[1][120]) {
+            fprintf(stderr,"Door depth boundary raster failure seed=%x large=%d reverse=%u upper=%u lower=%u\n",
+                    seed,large,reverse,changed[0],changed[1]);
+            failed=1;
+        }
+    }
+    return failed;
+}
+
 static int check_door_wrap(const char *out, uint32_t seed, int large)
 {
     const uint32_t phases[]={SW_LOOP-1,0,1};
@@ -344,6 +371,7 @@ static int check_door_rasters(const char *out, int large, const char *only)
     sw_light_disabled=1;
     for (uint32_t seed=0x106; seed<=0x107; seed++) {
         if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);
+        if (!only || !strcmp(only,"boundary")) failed|=check_door_boundary(out,seed,large);
         if (!only || !strcmp(only,"wrap")) failed|=check_door_wrap(out,seed,large);
     }
     sw_light_disabled=0;

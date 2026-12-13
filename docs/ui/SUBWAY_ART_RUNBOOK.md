@@ -460,7 +460,11 @@ face and mounted poster share the stable cell origin; the 22-unit aperture
 and sill sit beside, not over, the art. At the endpoint midpoint the
 jamb reaches the LCD center. Beyond contact, signed travel expands the
 threshold relative to the eye, progressively clipping in the room's
-back wall and floor while the jambs leave the viewport. Floor row 78
+back wall and floor while the jambs leave the viewport. The near wall
+surround projects from that same opening: its cheeks, lintel and apron
+occlude exterior pixels from the shop outward. The renderer only skips
+the exterior once the surround already covers the viewport, before the
+full-depth boundary. Floor row 78
 remains common. The same geometry runs backwards, without rebasing the
 storefront plane. The room fills the view in the .75–1.25 hold; IN is
 .25–.75 and OUT is 1.25–1.75. The 256-pixel frontage wrap still translates
@@ -477,8 +481,10 @@ entry, hold and exit in both layouts. Independent oracles locate the jamb,
 recess and sill in final LCD pixels, require one center crossing per direction,
 and compare the shop patch across exact phases loop−1, 0 and +1 (one column of
 translation, then none). With a spatial build, run
-`BGIRL_NATIVE_DOOR_ORACLE=path OUT/render OUT` and repeat with `wrap`
-to isolate each check and save PPM sequences in `OUT/ppm`.
+`BGIRL_NATIVE_DOOR_ORACLE=path OUT/render OUT` and repeat with `boundary` and `wrap`
+to isolate each check and save PPM sequences in `OUT/ppm`. The boundary
+oracle compares final rows above and below the door strip on both sides
+of each full-depth boundary, outside the label and HUD.
 Independently add
 `-DBGIRL_SUBWAY_FIXED_DISTRICT_CONTROL` or `-DBGIRL_SUBWAY_DOOR_DRIFT_CONTROL`
 to restore each defect and require the corresponding raster/spatial failure.
