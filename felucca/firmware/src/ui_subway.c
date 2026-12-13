@@ -49,8 +49,8 @@ static const sw_endpoint sw_ends[] = {
     [STREET_WEST]     = END(680,40,-1,24,SW_UPPER,SW_PIER,SW_STREET),
     [STREET_EAST]     = END(940,-40,1,24,SW_UPPER,SW_PIER,SW_STREET),
     [WATER_BACK]      = END(940,40,-1,24,SW_UPPER,SW_PIER,SW_WATERFRONT),
-    [STREET_DOOR]     = END(24,-16,1,18,SW_UPPER,SW_SHOP,SW_STREET),
-    [ROOM_DOOR]       = END(24,16,-1,18,SW_FIXTURE,SW_SHOP,SW_INTERIOR),
+    [STREET_DOOR]     = END(24,-16,1,22,SW_UPPER,SW_SHOP,SW_STREET),
+    [ROOM_DOOR]       = END(24,16,-1,22,SW_FIXTURE,SW_SHOP,SW_INTERIOR),
 };
 #undef END
 typedef struct { uint8_t a,b; sw_treatment treatment; uint8_t cover; } sw_link;
@@ -87,7 +87,7 @@ static const sw_district_reach sw_reach = {416,1200,SW_STREET};
 /* Storefront cell ID on the half-speed plane, independent of poster casting.
  * The mounting data belongs to the physical shop, not to either directed leg. */
 enum { SW_STORE_BAY = 64, SW_STORE_PERIOD = 4,
-       SW_ROOM_CELL = 1, SW_ROOM_JAMB = 45, SW_ROOM_RIGHT = 61 };
+       SW_ROOM_CELL = 1, SW_ROOM_JAMB = 35 };
 
 /* The inside edge of the jamb passes the route center at the shared
  * approach midpoint. The offset is constant for the whole storefront
@@ -543,44 +543,47 @@ static void sw_platform(uint32_t phase, uint32_t train_phase, int y)
     }
 }
 
-static void sw_room(ca_fm1_mount_pose bay, const sw_endpoint *door, int jamb)
+/* Mounted shop, with the poster on the left face and a separate
+ * projected opening on the right. The room itself is behind this wall. */
+static void sw_shop_wall(int x, int y, int top, int l, int r)
 {
-    int x=bay.x, floor=bay.y+door->floor;
-    int l=x+SW_ROOM_JAMB, r=x+SW_ROOM_RIGHT, top=floor+door->top;
-    /* Inside the opening: a recessed back wall, lit seam and a foreshortened
-     * floor. The sill ends on the same floor row as the exterior walk. */
-    sw_fill(l+jamb,top+1,r-1,floor-1,SW_TILE_LOW);
-    sw_fill(l+jamb+3,top+5,r-3,floor-9,SW_SHADOW);
-    sw_line(l+jamb+4,top+9,r-4,top+9,SW_LIGHT);
-    sw_line(l+jamb,floor-1,l+jamb+3,floor-9,SW_TILE_JOINT);
-    sw_line(r-1,floor-1,r-3,floor-9,SW_TILE_JOINT);
-    sw_fill(l,top,l+jamb-1,floor-1,SW_STEEL);
-    sw_line(r,top,r,floor-1,SW_BRICK);
-    sw_line(l,top,r,top,SW_RAIL);
-    sw_line(l,floor,r,floor,SW_RAIL);
+    sw_fill(x,y+16,x+62,top-1,SW_BRICK);
+    sw_fill(x,top,l-1,y+77,SW_BRICK);
+    sw_fill(r+1,top,x+62,y+77,SW_BRICK);
+    sw_line(x,y+18,x+62,y+18,SW_STEEL);
+    sw_line(x,y+37,x+62,y+37,SW_MORTAR);
+    sw_fill(l-2,top-3,r+2,top-1,SW_STEEL);
+    sw_fill(l-3,top,l-1,y+77,SW_STEEL);
+    sw_fill(r+1,top,r+3,y+77,SW_STEEL);
+    sw_fill(l,top,r,y+77,SW_SHADOW);
 }
 
 static void sw_storefront(ca_fm1_mount_pose bay, unsigned mounted, uint32_t detail, int room)
 {
     int x = bay.x, y = bay.y;
     int roof = mounted ? 23 : 23+(int)((detail>>4)&7);
-    sw_fill(x,y+roof,x+62,y+SW_FLOOR,SW_SHADOW);
-    sw_line(x,y+roof,x+62,y+roof,SW_BRICK);
-    sw_line(x,y+roof+2,x,y+SW_FLOOR,SW_BRICK);
-    sw_fill(x+1,y+74,x+62,y+77,SW_BRICK);
-    sw_fill(x+8,y+54,x+33,y+69,SW_TILE_LOW);
-    sw_line(x+20,y+54,x+20,y+69,SW_STEEL);
-    if (!room) {
+    if (room) {
+        const sw_link *door=sw_links+SIDE_DOOR;
+        const sw_endpoint *socket=sw_ends+door->a;
+        int floor=y+socket->floor, l=x+SW_ROOM_JAMB+door->cover;
+        sw_shop_wall(x,y,floor+socket->top,l,l+socket->width);
+    } else {
+        sw_fill(x,y+roof,x+62,y+SW_FLOOR,SW_SHADOW);
+        sw_line(x,y+roof,x+62,y+roof,SW_BRICK);
+        sw_line(x,y+roof+2,x,y+SW_FLOOR,SW_BRICK);
+        sw_fill(x+1,y+74,x+62,y+77,SW_BRICK);
+        sw_fill(x+8,y+54,x+33,y+69,SW_TILE_LOW);
+        sw_line(x+20,y+54,x+20,y+69,SW_STEEL);
         sw_fill(x+43,y+49,x+56,y+74,SW_STEEL);
         sw_fill(x+45,y+51,x+54,y+74,SW_SHADOW);
+        sw_line(x+6,y+51,x+35,y+51,detail & 1 ? SW_TAG : SW_LIGHT);
     }
-    sw_line(x+6,y+51,x+35,y+51,detail & 1 ? SW_TAG : SW_LIGHT);
     if (mounted) {
         ca_fm1_rect face = ca_fm1_mount_rect(bay,sw_face_street);
         sw_fill(face.left,face.top,face.right,face.bottom,SW_BRICK);
         sw_draw_poster(bay,sw_face_street,sw_anchor_street_x,sw_anchor_street_y,
                        &sw_slot_street,sw_posters.street);
-    } else {
+    } else if (!room) {
         sw_fill(x+12,y+roof+6,x+24,y+roof+13,SW_RAIL);
         sw_fill(x+42,y+roof+6,x+51,y+roof+13,SW_RAIL);
     }
@@ -608,15 +611,12 @@ static void sw_street(uint32_t phase, int y)
     for (sw_strip p = sw_first(phase*SW_WALK >> 16,128); p.x < SW_WIDTH; p.x += 128)
         sw_line(p.x+64,y+SW_FLOOR,p.x+58,y+84,SW_STEEL);
     const sw_link *door=sw_links+SIDE_DOOR;
+    const sw_endpoint *socket=sw_ends+door->a;
     for (sw_strip p=sw_first(store_scroll,SW_STORE_BAY); p.x<sw_geometry.right;
          p.cell++, p.x+=SW_STORE_BAY) {
         if ((p.cell & (SW_STORE_PERIOD-1))!=SW_ROOM_CELL) continue;
-        int room_x=p.x;
-#ifdef BGIRL_SUBWAY_DOOR_DRIFT_CONTROL
-        room_x-=(int)(phase * 16u >> 16); /* Independently slip the inset. */
-#endif
-        if (room_x+SW_ROOM_RIGHT>=sw_geometry.left && room_x+SW_ROOM_JAMB<sw_geometry.right)
-            sw_room((ca_fm1_mount_pose){room_x,y,1},sw_ends+door->b,door->cover);
+        int l=p.x+SW_ROOM_JAMB+door->cover, floor=y+socket->floor;
+        sw_line(l-3,floor,l+socket->width+3,floor,SW_RAIL);
     }
 }
 
@@ -728,6 +728,100 @@ static int sw_relative(int world, sw_route route)
     return SW_WIDTH/2+dx;
 }
 
+static const sw_endpoint *sw_lower(const sw_link *link)
+{
+    const sw_endpoint *a=sw_ends+link->a;
+    return a->layer==SW_LOWER ? a : sw_ends+link->b;
+}
+
+enum { SW_LANDING = 8 };
+
+static void sw_platform_bounds(sw_route route, int *left, int *right)
+{
+    /* Choose the nearest lower interval; the gap between runs is wider
+     * than a viewport, so changing the selected interval exposes nothing. */
+    int west=-SW_WORLD, east=2*SW_WORLD;
+    int next=2*SW_WORLD, previous=-SW_WORLD;
+    for (unsigned i=0; i<NELEM(sw_links); i++) {
+        const sw_link *link=sw_links+i;
+        if (link->treatment!=SW_STAIRS) continue;
+        const sw_endpoint *e=sw_lower(link);
+        int x=sw_relative(sw_world_x(e),route);
+        if (e->facing<0) {
+            if (x<=SW_WIDTH/2 && x>west) west=x;
+            if (x>SW_WIDTH/2 && x<next) next=x;
+        } else {
+            if (x>=SW_WIDTH/2 && x<east) east=x;
+            if (x<SW_WIDTH/2 && x>previous) previous=x;
+        }
+    }
+    if (next<east && previous>west) {
+        if (SW_WIDTH/2-previous < next-SW_WIDTH/2) east=previous;
+        else west=next;
+    }
+    *left=clamp(west-SW_LANDING,0,SW_WIDTH);
+    *right=clamp(east+SW_LANDING+1,0,SW_WIDTH);
+}
+
+static void sw_stairwall(const sw_endpoint *e, sw_route route)
+{
+    const int x=sw_relative(sw_world_x(e),route)+e->facing*SW_LANDING;
+    const int floor=e->floor-route.eye;
+    const int far=x+e->facing*64;
+    const int l=far<x?far:x, r=far<x?x:far;
+    if (r<0 || l>=SW_WIDTH || floor-60>=100) return;
+    /* Solid outboard enclosure. The flight and its landing are replayed
+     * over this mass; behind it the platform domain already ends. */
+    sw_fill(l,floor-60,r,floor+22,SW_SHADOW);
+    sw_fill(l,floor-60,r,floor-56,SW_STEEL);
+    sw_line(far,floor-45,x,floor-45,SW_MORTAR);
+    sw_line(far,floor-28,x,floor-28,SW_MORTAR);
+    sw_line(x,floor-60,x,floor+22,SW_TILE_JOINT);
+    sw_line(far,floor+3,x,floor+3,SW_STEEL);
+}
+
+/* The close-up shares the left edge of the street shop aperture at
+ * contact. Signed socket travel enlarges that same aperture around the
+ * eye; no direction or place flag is needed to play it backwards. */
+static int sw_door_depth(const sw_endpoint *a, const sw_endpoint *b, sw_route route)
+{
+    int contact=sw_grade_x(a,b);
+    int depth=SW_WIDTH/2-sw_relative(contact,route);
+    return depth>0 && (route.place==SW_INTERIOR || route.target==SW_INTERIOR)
+        ? clamp(depth,0,sw_world_x(b)-contact) : 0;
+}
+
+static void sw_room(const sw_endpoint *a, const sw_endpoint *b, int depth)
+{
+    int span=sw_world_x(b)-sw_grade_x(a,b);
+    int shift=depth*SW_WIDTH/span;
+    int l=SW_WIDTH/2-shift, r=SW_WIDTH/2+a->width+shift;
+#ifdef BGIRL_SUBWAY_DOOR_DRIFT_CONTROL
+    l-=12; r-=12;
+#endif
+    int floor=a->floor, top=floor+a->top-depth*48/span;
+    int bottom=floor+depth*24/span;
+    int beam=top+8, back=floor-11;
+    if (!depth) return;
+    int left=l<0?0:l, right=r>=SW_WIDTH?SW_WIDTH-1:r;
+    sw_fill(left,top,right,back,SW_TILE_LOW);
+    sw_fill(left,top,right,beam,SW_SHADOW);
+    sw_line(left,beam,right,beam,SW_STEEL);
+    sw_fill(left,back,right,bottom,SW_MORTAR);
+    sw_line(left,back,right,back,SW_TILE_JOINT);
+    sw_fill(left,floor,right,floor+1,SW_RAIL);
+    /* Back wall and broad checkerboard plinth read independently of
+     * the street lights and the HUD. Keep details inside the reveal. */
+    for (int x=28; x<SW_WIDTH; x+=62) {
+        int lo=x<left?left:x, hi=x+36>right?right:x+36;
+        if (lo>hi) continue;
+        sw_fill(lo,beam+5,hi,back-4,SW_STEEL);
+        sw_line(lo,beam+6,hi,beam+6,SW_LIGHT);
+    }
+    if (l>0) sw_fill(l-3,top,l-1,bottom,SW_STEEL);
+    if (r<SW_WIDTH-1) sw_fill(r+1,top,r+3,bottom,SW_STEEL);
+}
+
 static void sw_stairs(const sw_endpoint *a, const sw_endpoint *b, sw_route route)
 {
     int x=sw_relative(sw_world_x(a),route), span=sw_world_x(b)-sw_world_x(a);
@@ -735,8 +829,8 @@ static void sw_stairs(const sw_endpoint *a, const sw_endpoint *b, sw_route route
     int y=a->floor-route.eye, rise=b->floor-a->floor;
     /* The solid interior removes the face/curb across the actual aperture.
      * The rail and its supports use the same sockets as the treads. */
-    sw_line(x-8,y,x,y,SW_RAIL);
-    sw_line(x+span,y+rise,x+span+8,y+rise,SW_RAIL);
+    sw_line(x-SW_LANDING,y,x,y,SW_RAIL);
+    sw_line(x+span,y+rise,x+span+SW_LANDING,y+rise,SW_RAIL);
     SW_OBSERVE(SW_OBS_LANDING,x,x,y,x+span,y+rise);
     for (int step=0; step<8; step++) {
         int left=x+span*step/8, right=x+span*(step+1)/8;
@@ -757,10 +851,15 @@ static void sw_stairs(const sw_endpoint *a, const sw_endpoint *b, sw_route route
 
 static void sw_pier_gate(int x, int y, int cover, int aperture_top)
 {
-    sw_fill(x-cover,y-77,x+cover,y-3,SW_SHADOW);
-    sw_line(x-cover,y-77,x-cover,y-3,SW_STEEL);
-    sw_line(x+cover,y-77,x+cover,y-3,SW_STEEL);
-    sw_fill(x-cover-3,y-5,x+cover+3,y,SW_STEEL);
+    int l=x-cover, r=x+cover;
+    sw_fill(l-5,y-100,r+5,y-2,SW_SHADOW);
+    sw_fill(l-18,y-60,r+18,y-51,SW_STEEL);
+    sw_line(l-18,y-57,r+18,y-57,SW_MORTAR);
+    sw_fill(l-9,y-51,l-4,y-5,SW_STEEL);
+    sw_fill(r+4,y-51,r+9,y-5,SW_STEEL);
+    sw_fill(l-14,y-11,r+14,y-5,SW_SHADOW);
+    sw_fill(l-18,y-5,r+18,y+16,SW_STEEL);
+    sw_line(l-18,y,r+18,y,SW_RAIL);
     sw_fill(x-3,y+aperture_top+4,x+3,y+aperture_top+8,SW_LIGHT);
 }
 
@@ -833,7 +932,7 @@ static void sw_grade_gate(const sw_endpoint *a, const sw_endpoint *b,
                           const sw_link *link, sw_route route)
 {
     int x=sw_relative(sw_grade_x(a,b),route), y=a->floor-route.eye;
-    if (x+link->cover>=0 && x-link->cover<SW_WIDTH && y>=0)
+    if (x+link->cover+18>=0 && x-link->cover-18<SW_WIDTH && y>=0)
         sw_pier_gate(x,y,link->cover,(a->top>b->top ? a->top : b->top));
 }
 
@@ -855,18 +954,36 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     sw_lighting.overflow=0;
     sw_domain(0,SW_WIDTH);
 
+    const sw_link *door=sw_links+SIDE_DOOR;
+    const sw_endpoint *outside=sw_ends+door->a, *inside=sw_ends+door->b;
+    int depth=sw_door_depth(outside,inside,route);
+    if (depth == sw_world_x(inside)-sw_grade_x(outside,inside)) {
+        sw_room(outside,inside,depth);
+        return;
+    }
     if (eye < SW_FLOOR+15)
         sw_districts(&sw_reach,sw_ends,sw_links,NELEM(sw_links),route,local,walk);
     sw_domain(0,SW_WIDTH);
-    sw_platform(local,phase & (SW_LOOP-1),SW_RISE-eye);
+    if (SW_RISE-eye+6 < 100) {
+        int left,right;
+        sw_platform_bounds(route,&left,&right);
+        if (left<right) {
+            sw_domain(left,right);
+            sw_platform(local,phase & (SW_LOOP-1),SW_RISE-eye);
+            sw_domain(0,SW_WIDTH);
+        }
+    }
     for (unsigned i=0; i<NELEM(sw_links); i++) {
         const sw_link *link=sw_links+i;
         const sw_endpoint *a=sw_ends+link->a, *b=sw_ends+link->b;
-        if (link->treatment==SW_STAIRS)
+        if (link->treatment==SW_STAIRS) {
+            sw_stairwall(sw_lower(link),route);
             sw_stairs(a,b,route);
+        }
         else if (link->treatment==SW_GRADE)
             sw_grade_gate(a,b,link,route);
     }
+    if (depth) sw_room(outside,inside,depth);
 }
 
 /* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum

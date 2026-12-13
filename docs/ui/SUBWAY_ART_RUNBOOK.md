@@ -447,20 +447,25 @@ the terminal districts, beyond which the outside builder resumes. Keep at
 least one LCD width between seams and terminal edges: a builder has one wash
 replay mark. A same-owner terminal edge is merged, not rendered twice.
 Geometry uses the same camera X/eye before, during and after travel. The
-grounded pier covers the dividing column while both districts can already
-be seen on their own side. The shop is cut into the existing door bay of storefront cell 1,
-on the half-speed facade plane. The midpoint of the two authored approach
-positions projects to the inside edge of the left jamb at LCD center. The
-street endpoint puts center to the left of the opening; the room endpoint
-puts center inside it. The alignment is a fixed offset of the entire facade
-plane, including mounted art, not a leg-specific translation. Cell identity
-is modulo four, so the physical storefront and its recess translate together
-by one pixel at the 256-pixel projection seam. The door link supplies the jamb and the
-endpoint supplies aperture top and floor; the sill meets the walking row.
-The recess has its own back wall and floor, beside (not over) the mounted
-art. The shop, poster and threshold share the same projected cell origin. Washes
-are clipped to their receiving domain and replay before opaque foreground
-pieces. Musical accents do not use this coordinate transform.
+bridge end uses the grade midpoint for its opaque spine and the shared
+floor for a stepped footing; the deck cap and wings cover the cut above
+the shoe, while both districts remain visible beyond the ends. The
+lower opening belongs to the stair socket: facing points out from the
+platform, and its landing extends eight units to the enclosing wall.
+The outboard wall masks the background and the matching domain edge
+clips the rear bays, train, walk and wash. Stairs and rails replay last.
+
+The shop is cut into cell 1 of the half-speed facade plane. Its brick
+face and mounted poster share the stable cell origin; the 22-unit aperture
+and sill sit beside, not over, the art. At the endpoint midpoint the
+jamb reaches the LCD center. Beyond contact, signed travel expands the
+threshold relative to the eye, progressively clipping in the room's
+back wall and floor while the jambs leave the viewport. Floor row 78
+remains common. The same geometry runs backwards, without rebasing the
+storefront plane. The room fills the view in the .75–1.25 hold; IN is
+.25–.75 and OUT is 1.25–1.75. The 256-pixel frontage wrap still translates
+the shop and poster together; neither clock nor K1 is part of the mask
+recipe. Opaque masks replay after the receiving washes.
 
 Use the native compile above. Add `-DBGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL`
 to require exit 1 with `Broken connection: grade floor contact mismatch`;
@@ -477,10 +482,26 @@ to isolate each check and save PPM sequences in `OUT/ppm`.
 Independently add
 `-DBGIRL_SUBWAY_FIXED_DISTRICT_CONTROL` or `-DBGIRL_SUBWAY_DOOR_DRIFT_CONTROL`
 to restore each defect and require the corresponding raster/spatial failure.
-Chromium capture JSON
-records both music phase and the painted route distance, leg labels, and
-the in-flight control samples. Compare parent door and grade windows as
-**no corresponding crossing**, not as equivalent parent transitions.
+For paint-matched Chromium evidence at normal demo tempo, use a loopback
+copy (not the preview or a deployed build):
+
+```sh
+python3 tests/subway-lcd-record.py felucca/build/emu OUT/emu
+python3 -m http.server PORT --bind 127.0.0.1 --directory OUT/emu
+# In a second terminal (set the Playwright/Chromium paths as needed):
+BGIRL_URL=http://127.0.0.1:PORT/play/ BGIRL_VISUAL_SEED=0x106 \
+BGIRL_SUBWAY_MATCHED=1 BGIRL_SUBWAY_SPARSE=1 BGIRL_SUBWAY_ARTIFACTS=OUT \
+node tests/subway-browser.cjs
+python3 tests/subway-lcd-motion.py OUT/normal-1300-matched
+python3 tests/subway-lcd-motion.py OUT/native-106/ppm --native 128
+```
+
+The matched receipt pairs cropped 240-pixel canvas frames with telemetry
+from the AudioWorklet framebuffer message and counts missed paints. Motion
+files use wall-clock deltas (or the explicit demo BPM for native phase
+steps) and do not scale the scene. Repeat for LARGE and a second seed.
+Compare pre-refinement PR125 for like-for-like visual windows. The exact
+PR123 paint baseline has no corresponding door or grade crossing.
 
 ```sh
 tests/subway-cost.sh PARENT OUT --transitions
