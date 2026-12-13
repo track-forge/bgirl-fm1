@@ -407,3 +407,113 @@ tests/subway-cost.sh PARENT NEGATIVE_OUT --grounded --paint-negative-control
 
 Do not interpret paint timings or sampled AudioWorklet load as device
 deadlines or hardware fit.
+
+## Anchored travel (#124)
+
+Parent: PR #123 at `3ad4d2f3d5d5d3d1e09b8b9ddb5015acefffa15d`.
+The scenic route still wraps at 32 bars. These are route-distance windows at
+the middle speed, not changes to transport, song timing or beat cues:
+
+| Route bars | Link |
+| --- | --- |
+| 0.25–0.75 | STREET → ROOM (IN) |
+| 1.25–1.75 | ROOM → STREET (OUT, same threshold) |
+| 2–4 | STREET → PLATFORM (DOWN) |
+| 12–14 | PLATFORM → WATERFRONT (UP) |
+| 14.5–15.5 | WATERFRONT → STREET (OVER) |
+| 16.5–17.5 | STREET → WATERFRONT (OVER) |
+| 18–20 | WATERFRONT → PLATFORM (DOWN) |
+| 28–30 | PLATFORM → STREET (UP) |
+
+Endpoints are indexed by stable socket names in `ui_subway.c`. The owner
+kind identifies a flight bay, grade pier or shop module. X is bay origin
+plus a signed socket offset in LCD columns in a 1536-column ring. Floor
+Y increases downward in viewport hundredths: 78 at grade and 172 on the
+platform. Aperture top/bottom are floor-relative; width is in LCD columns.
+Layer names specify the upper walk, lower walk or bounded fixture. Match
+opposed facings, owner, usable aperture and a shared grade datum or a
+nonzero stair rise. A link owns the pair and treatment; a leg selects the
+link and direction, with start/end in quarter-bars. The renderer never
+chooses a destination from a direction or floor.
+
+For a new place, supply its scene builder and ownership datum, add its
+socket(s) at the walk surface, reference them in a physical link and put
+that link in the schedule. Keep neighboring legs continuous in place, keep
+the loop closed, and re-use the same link for a physical reverse leg.
+Within the authored upper reach, list grade links west to east with matching
+neighbor owners. The midpoint of the two socket X positions is both the
+exclusive clip edge and the center of the pier shoe. The reach bounds define
+the terminal districts, beyond which the outside builder resumes. Keep at
+least one LCD width between seams and terminal edges: a builder has one wash
+replay mark. A same-owner terminal edge is merged, not rendered twice.
+Geometry uses the same camera X/eye before, during and after travel. The
+bridge end uses the grade midpoint for its opaque spine and the shared
+floor for a stepped footing; the deck cap and wings cover the cut above
+the shoe, while both districts remain visible beyond the ends. The
+lower opening belongs to the stair socket: facing points out from the
+platform, and its landing extends eight units to the enclosing wall.
+The outboard wall masks the background and the matching domain edge
+clips the rear bays, train, walk and wash. Stairs and rails replay last.
+
+The shop is cut into cell 1 of the half-speed facade plane. Its brick
+face and mounted poster share the stable cell origin; the 22-unit aperture
+and sill sit beside, not over, the art. At the endpoint midpoint the
+jamb reaches the LCD center. Beyond contact, signed travel expands the
+threshold relative to the eye, progressively clipping in the room's
+back wall and floor while the jambs leave the viewport. The near wall
+surround projects from that same opening: its cheeks, lintel and apron
+occlude exterior pixels from the shop outward. The renderer only skips
+the exterior once the surround already covers the viewport, before the
+full-depth boundary. Floor row 78
+remains common. The same geometry runs backwards, without rebasing the
+storefront plane. The room fills the view in the .75–1.25 hold; IN is
+.25–.75 and OUT is 1.25–1.75. The 256-pixel frontage wrap still translates
+the shop and poster together; neither clock nor K1 is part of the mask
+recipe. Opaque masks replay after the receiving washes.
+
+Use the native compile above. Add `-DBGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL`
+to require exit 1 with `Broken connection: grade floor contact mismatch`;
+the detached-pier negative control is independent. With
+`-DBGIRL_SUBWAY_SPATIAL_TEST`, the relocated asymmetric grade fixture checks
+builder ownership, clipping and pier position in both directions, and the
+RGB565 shop test follows facade, art, jamb, room and threshold pixels through
+entry, hold and exit in both layouts. Independent oracles locate the jamb,
+recess and sill in final LCD pixels, require one center crossing per direction,
+and compare the shop patch across exact phases loop−1, 0 and +1 (one column of
+translation, then none). With a spatial build, run
+`BGIRL_NATIVE_DOOR_ORACLE=path OUT/render OUT` and repeat with `boundary` and `wrap`
+to isolate each check and save PPM sequences in `OUT/ppm`. The boundary
+oracle compares final rows above and below the door strip on both sides
+of each full-depth boundary, outside the label and HUD.
+Independently add
+`-DBGIRL_SUBWAY_FIXED_DISTRICT_CONTROL` or `-DBGIRL_SUBWAY_DOOR_DRIFT_CONTROL`
+to restore each defect and require the corresponding raster/spatial failure.
+For paint-matched Chromium evidence at normal demo tempo, use a loopback
+copy (not the preview or a deployed build):
+
+```sh
+python3 tests/subway-lcd-record.py felucca/build/emu OUT/emu
+python3 -m http.server PORT --bind 127.0.0.1 --directory OUT/emu
+# In a second terminal (set the Playwright/Chromium paths as needed):
+BGIRL_URL=http://127.0.0.1:PORT/play/ BGIRL_VISUAL_SEED=0x106 \
+BGIRL_SUBWAY_MATCHED=1 BGIRL_SUBWAY_SPARSE=1 BGIRL_SUBWAY_ARTIFACTS=OUT \
+node tests/subway-browser.cjs
+python3 tests/subway-lcd-motion.py OUT/normal-1300-matched
+python3 tests/subway-lcd-motion.py OUT/native-106/ppm --native 128
+```
+
+The matched receipt pairs cropped 240-pixel canvas frames with telemetry
+from the AudioWorklet framebuffer message and counts missed paints. Motion
+files use wall-clock deltas (or the explicit demo BPM for native phase
+steps) and do not scale the scene. Repeat for LARGE and a second seed.
+Compare pre-refinement PR125 for like-for-like visual windows. The exact
+PR123 paint baseline has no corresponding door or grade crossing.
+
+```sh
+tests/subway-cost.sh PARENT OUT --transitions
+tests/subway-cost.sh PARENT NEGATIVE_OUT --transitions --paint-negative-control
+```
+
+Keep the two local build trees and output paths separate. The frozen
+qualification logs and original LCD sequences are indexed in the
+Powderline handoff. Technical checks do not grant art or device signoff.

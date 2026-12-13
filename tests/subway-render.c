@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #define BGIRL_SUBWAY_LIGHT_TEST
+#define BGIRL_SUBWAY_ROUTE_TEST
 #define BGIRL_STAGE_RENDER_MAIN stage_full_main
 #include "stage-full-render.c"
 
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
 typedef struct { int kind, id, x, y, xx, yy; } observed_rect;
-static observed_rect observed[48];
+static observed_rect observed[96];
 static unsigned observations;
 static int observe_geometry;
 
@@ -30,7 +31,7 @@ static void check_attachments(int h)
     unsigned posters = 0, piers = 0, motion = 0;
     observe_geometry = 1;
     subway_seed = 0x106;
-    const unsigned bars[] = {0,5,15,31,32};
+    const unsigned bars[] = {0,5,14,18,31,32};
     for (unsigned k = 0; k < NELEM(bars); k++) {
         observed_rect previous = {0};
         int has_previous = 0;
@@ -60,9 +61,9 @@ static void check_attachments(int h)
                     observed_rect s = witness(i,SW_OBS_SHOE,a.id);
                     assert(b.x == p.x && b.y == p.y && b.xx == a.xx && b.yy == a.y);
                     if (s.x >= 0 && s.xx < 240 && s.yy < h) {
-                        if (abs(s.y-p.yy) > 1 || s.yy != 78*h/100) {
+                        if (abs(s.y-p.yy) > 1 || s.yy != (78-sw_eye(sw_journey(phase)))*h/100) {
                             fprintf(stderr,"Pier shoe attachment failure: shaft=%d shoe=%d floor=%d\n",
-                                    p.yy,s.y,78*h/100);
+                                    p.yy,s.y,(78-sw_eye(sw_journey(phase)))*h/100);
                             exit(1);
                         }
                         assert(s.x < p.x && p.x < s.xx);
@@ -73,13 +74,16 @@ static void check_attachments(int h)
         }
     }
     unsigned stairs = 0;
-    for (unsigned e = 0; e < NELEM(sw_edges); e++) {
-        unsigned bar = sw_edges[e].bar;
-        for (unsigned step = 0; step <= 2; step++) {
-            unsigned phase = (bar+step)*SW_BAR - (step == 2);
-            observations = 0;
-            sw_scene(phase,h,sw_journey(phase));
-            int x = step == 0 ? 120 : step == 1 ? 88 : 57;
+    for (unsigned e=0; e<NELEM(sw_legs); e++) {
+        const sw_leg *leg=sw_legs+e;
+        const sw_link *link=sw_links+leg->link;
+        if (link->treatment != SW_STAIRS) continue;
+        for (unsigned step=0; step<=2; step++) {
+            unsigned phase=(leg->start+4*step)*(SW_BAR/4)-(step==2);
+            observations=0;
+            sw_route route=sw_journey(phase);
+            sw_scene(phase,h,route);
+            int x=sw_relative(sw_world_x(sw_ends+link->a),route);
             observed_rect l = witness(0,SW_OBS_LANDING,x);
             observed_rect first = witness(0,SW_OBS_TREAD,x);
             observed_rect last = first;
@@ -88,8 +92,7 @@ static void check_attachments(int h)
                     last = observed[i];
             assert(first.x == l.x && first.y == l.y);
             assert(last.xx == l.xx && last.yy == l.yy);
-            assert(l.y == (78 + (sw_edges[e].from == SW_PLATFORM ? 94 : 0)
-                          - sw_eye(sw_journey(phase)))*h/100);
+            assert(l.y == (sw_ends[link->a].floor-route.eye)*h/100);
             stairs++;
         }
     }
@@ -116,8 +119,12 @@ static unsigned peak_lights, peak_visited, peak_blended, peak_rows, peak_band_vi
 
 static void check_light_counts(void)
 {
-    unsigned lights = sw_lighting.count[0] + sw_lighting.count[1];
-    assert(sw_lighting.count[0] <= 3 && sw_lighting.count[1] <= 3);
+    unsigned lights=0;
+    assert(!sw_lighting.overflow);
+    for (unsigned i=0; i<SW_LIGHT_LAYERS; i++) {
+        assert(sw_lighting.count[i]<=SW_LIGHTS_PER_LEVEL);
+        lights+=sw_lighting.count[i];
+    }
     if (lights > peak_lights) peak_lights = lights;
 }
 
@@ -232,6 +239,265 @@ static void check_rendered_upper_joints(void)
            graph_h(),checked,moving_eye);
 }
 
+static uint16_t crossing_pixel(int x, int y)
+{
+    return swap16(host_screen[(graph_y()+y*graph_h()/100)*240+x]);
+}
+
+/* Read the projected jamb at floor-relative rows, excluding wash and
+ * text. A full-width room has no on-screen jamb. */
+static int room_columns(int y)
+{
+    int n=0;
+    for (int x=0; x<240; x++) n+=crossing_pixel(x,y)==0x54f0;
+    return n;
+}
+
+static int street_aperture(void)
+{
+    for (int x=96; x<149; x++)
+        if (crossing_pixel(x-3,65)==0x548f && crossing_pixel(x-1,65)==0x548f &&
+            crossing_pixel(x,65)==0x1928 && crossing_pixel(x+22,65)==0x1928 &&
+            crossing_pixel(x+23,65)==0x548f && crossing_pixel(x-12,57)==0xd450 &&
+            crossing_pixel(x+6,78)==0xfd82)
+            return x;
+    return -1;
+}
+
+static void door_frame(const char *out, uint32_t seed, int large, const char *kind,
+                       unsigned i, uint32_t phase)
+{
+    ui.force=1;
+    subway_frame(phase,seed);
+    if (out) {
+        char name[64];
+        snprintf(name,sizeof name,"%s-%x-%d-%02u",kind,seed,large,i);
+        write_ppm(out,"SUBWAY",name);
+    }
+}
+
+static int check_door_path(const char *out, uint32_t seed, int large)
+{
+    int failed=0;
+    for (unsigned reverse=0; reverse<2; reverse++) {
+        const sw_leg *leg=sw_legs+reverse;
+        int prev=-1, crossings=0, bad=0;
+        for (unsigned frame=0; frame<=16; frame++) {
+            unsigned phase=leg->start*(SW_BAR/4)+frame*SW_BAR/32;
+            door_frame(out,seed,large,reverse?"out":"in",frame,phase);
+            int columns=room_columns(65);
+            int x=reverse ? 40-2*(int)frame : 8+2*(int)frame;
+            if (x<=24) {
+                int l=street_aperture();
+                if (l!=132-x/2) bad=1;
+            } else {
+                int l=120-15*(x-24);
+                if (l>0 && (crossing_pixel(l-1,65)!=0x548f ||
+                            crossing_pixel(l,65)!=0x54f0 ||
+                            crossing_pixel(l,78)!=0xfd82)) bad=1;
+                if (x>=34 && columns<236) bad=1;
+            }
+            int inside=crossing_pixel(120,65)==0x54f0 && x>24;
+            if (prev>=0 && inside!=prev) {
+                crossings++;
+                if (inside==(int)reverse) bad=1;
+            }
+            prev=inside;
+        }
+        if (bad || crossings!=1) {
+            fprintf(stderr,"Door path raster failure seed=%x large=%d reverse=%u crossings=%d\n",
+                    seed,large,reverse,crossings);
+            failed=1;
+        }
+    }
+    for (unsigned i=0; i<5; i++) {
+        door_frame(out,seed,large,"hold",i,3*SW_BAR/4+i*SW_BAR/8);
+        if (room_columns(65)<236 || crossing_pixel(120,78)!=0xfd82 ||
+            crossing_pixel(120,95)!=0x3a8c) failed=1;
+    }
+    return failed;
+}
+
+/* Compare final LCD pixels immediately across the depth cutoff, not
+ * just the jamb and sill. These rows avoid the travel label and HUD. */
+static int check_door_boundary(const char *out, uint32_t seed, int large)
+{
+    int failed=0;
+    for (unsigned reverse=0; reverse<2; reverse++) {
+        const sw_leg *leg=sw_legs+reverse;
+        uint32_t edge=(reverse ? leg->start : leg->end)*(SW_BAR/4);
+        uint16_t before[2][240];
+        const int rows[]={0,98};
+        door_frame(out,seed,large,reverse?"out-edge":"in-edge",0,edge-1);
+        for (unsigned row=0; row<NELEM(rows); row++)
+            for (int x=0; x<240; x++) before[row][x]=crossing_pixel(x,rows[row]);
+        door_frame(out,seed,large,reverse?"out-edge":"in-edge",1,edge+1);
+        unsigned changed[2]={0};
+        for (unsigned row=0; row<NELEM(rows); row++)
+            for (int x=0; x<240; x++)
+                changed[row]+=before[row][x]!=crossing_pixel(x,rows[row]);
+        if (changed[0] || changed[1] || before[0][120]==before[1][120]) {
+            fprintf(stderr,"Door depth boundary raster failure seed=%x large=%d reverse=%u upper=%u lower=%u\n",
+                    seed,large,reverse,changed[0],changed[1]);
+            failed=1;
+        }
+    }
+    return failed;
+}
+
+static int check_door_wrap(const char *out, uint32_t seed, int large)
+{
+    const uint32_t phases[]={SW_LOOP-1,0,1};
+    uint16_t patch[47][61];
+    int previous=-1, failed=0;
+    for (unsigned i=0; i<NELEM(phases); i++) {
+        door_frame(out,seed,large,"wrap",i,phases[i]);
+        int l=street_aperture();
+        if (l<0 || (i && (previous<0 || l!=previous-(i==1)))) failed=1;
+        if (l>=0) for (int y=0; y<47; y++) for (int x=0; x<61; x++) {
+            uint16_t pixel=crossing_pixel(l-37+x,26+y);
+            if (i && previous>=0 && pixel!=patch[y][x]) failed=1;
+            patch[y][x]=pixel;
+        }
+        previous=l;
+    }
+    if (failed) fprintf(stderr,"Door wrap raster failure seed=%x large=%d\n",seed,large);
+    return failed;
+}
+
+static int check_door_rasters(const char *out, int large, const char *only)
+{
+    int failed=0;
+    sw_light_disabled=1;
+    for (uint32_t seed=0x106; seed<=0x107; seed++) {
+        if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);
+        if (!only || !strcmp(only,"boundary")) failed|=check_door_boundary(out,seed,large);
+        if (!only || !strcmp(only,"wrap")) failed|=check_door_wrap(out,seed,large);
+    }
+    sw_light_disabled=0;
+    if (!failed) printf("Door RGB565 center traversal/wrap PASS height=%u\n",graph_h());
+    return failed;
+}
+
+/* Raster the synthetic scene: its asymmetric sockets are not in the
+ * shipping journey, so replay the same primitives without HUD or wash. */
+static void raster_fixture(void)
+{
+    for (unsigned top=0; top<graph_h(); top=cv_end) {
+        cv_band(240,graph_h(),T_BG,top);
+        cv_oy=0;
+        const uint16_t ink[SW_INKS] = {0x3a8c,0xd450,0x548f,0xfd82,0xbff6,0xfc9e,
+            0x294c,0x1928,0xcdce,0x54f0,0x8c48,0x22b0,0xa45a};
+        for (unsigned i=0; i<sw_geometry.count; i++) {
+            sw_stroke r=sw_geometry.stroke[i];
+            if (r.ink & SW_FILL)
+                cv_rect(r.x0,r.y0,r.x1-r.x0+1,r.y1-r.y0+1,ink[r.ink & ~SW_FILL]);
+            else
+                cv_line(r.x0,r.y0,r.x1,r.y1,ink[r.ink]);
+        }
+        cv_blit(0,graph_y());
+    }
+}
+
+static void check_relocated_grade(void)
+{
+    sw_endpoint ends[NELEM(sw_ends)];
+    memcpy(ends,sw_ends,sizeof ends);
+    for (unsigned i=WATER_OVER; i<=WATER_BACK; i++) ends[i].bay+=24;
+    /* Also reverse which district is built on each side. The bay midpoint
+     * is asymmetric so hardcoding either the old seam or the bay fails. */
+    ends[WATER_OVER].place=ends[WATER_BACK].place=SW_STREET;
+    ends[STREET_WEST].place=ends[STREET_EAST].place=SW_WATERFRONT;
+    ends[WATER_OVER].x+=8;
+    const sw_district_reach reach={440,1232,SW_WATERFRONT};
+    assert(sw_valid_districts(&reach,ends,sw_links,NELEM(sw_links)));
+    for (unsigned seam_id=WEST_PIER; seam_id<=EAST_PIER; seam_id++) {
+        const sw_link *link=sw_links+seam_id;
+        int last=-1;
+        for (int reverse=0; reverse<2; reverse++) {
+            int from=sw_world_x(ends+(reverse?link->b:link->a));
+            int to=sw_world_x(ends+(reverse?link->a:link->b));
+            for (int q=0; q<=4; q++) {
+                sw_route route={ends[reverse?link->b:link->a].place,ends[reverse?link->a:link->b].place,
+                                q*SW_BAR/4,from+(to-from)*q/4,0,NULL};
+                uint32_t walk=route.x*(SW_BAR/SW_WALK);
+                int seam=(seam_id==WEST_PIER?708:964)+120-route.x;
+                int street_left=seam_id==WEST_PIER ? 0 : seam;
+                int street_right=seam_id==WEST_PIER ? seam : 240;
+                sw_scene(0,graph_h(),sw_journey(0)); /* cache art and camera */
+                sw_geometry.count=sw_geometry.attempted=sw_geometry.clipped=sw_geometry.dropped=0;
+                memset(&sw_lighting,0,sizeof sw_lighting);
+                sw_districts(&reach,ends,sw_links,NELEM(sw_links),route,walk & (16u*SW_BAR-1),walk);
+                if (!sw_lighting.count[1] || !sw_lighting.count[2] ||
+                    sw_lighting.left[1]!=street_left || sw_lighting.right[1]!=street_right ||
+                    sw_lighting.left[2]!=(seam_id==WEST_PIER ? seam : 0) ||
+                    sw_lighting.right[2]!=(seam_id==WEST_PIER ? 240 : seam)) {
+                    fprintf(stderr,"Relocated grade ownership failure: seam=%d reverse=%d\n",seam,reverse);
+                    abort();
+                }
+                sw_domain(0,240);
+                sw_grade_gate(ends+link->a,ends+link->b,link,route);
+                raster_fixture();
+                assert(crossing_pixel(seam,10)==0x1928);
+                assert(crossing_pixel(seam-25,23)==0x548f);
+                assert(crossing_pixel(seam+25,23)==0x548f);
+                assert(crossing_pixel(seam,78)==0xfd82);
+                if (q) assert(reverse ? seam>last : seam<last);
+                last=seam;
+            }
+        }
+    }
+    puts("Relocated grade district dispatch, clip and cover in both directions PASS");
+}
+
+static void check_landmark_masks(void)
+{
+    sw_light_disabled=1;
+    unsigned bridges=0, walls=0;
+    for (unsigned i=2; i<NELEM(sw_legs); i++) {
+        const sw_leg *leg=sw_legs+i;
+        const sw_link *link=sw_links+leg->link;
+        const sw_endpoint *a=sw_ends+link->a, *b=sw_ends+link->b;
+        unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
+        for (unsigned j=0; j<=8; j++) {
+            unsigned phase=start+(end-start)*j/8;
+            sw_route route=sw_journey(phase);
+            ui.force=1;
+            subway_frame(phase,0x107);
+            if (link->treatment==SW_GRADE) {
+                int x=120+(sw_world_x(a)+sw_world_x(b))/2-route.x;
+                assert(crossing_pixel(x,10)==0x1928);
+                assert(crossing_pixel(x-25,23)==0x548f);
+                assert(crossing_pixel(x+25,23)==0x548f);
+                assert(crossing_pixel(x,78)==0xfd82);
+                assert(crossing_pixel(x,92)==0x548f);
+                bridges++;
+            } else if (link->treatment==SW_STAIRS) {
+                const sw_endpoint *lower=a->floor>b->floor?a:b;
+                int floor=lower->floor-route.eye, x=120+sw_world_x(lower)-route.x;
+                if (floor>98) continue;
+                int edge=x+8*lower->facing;
+                int face=edge+46*lower->facing;
+                if (crossing_pixel(face,floor-28)!=0x3a8c)
+                    fprintf(stderr,"Wall face leg=%u/%u x=%d y=%d got=%04x\n",
+                            i,j,face,floor-28,crossing_pixel(face,floor-28));
+                assert(crossing_pixel(face,floor-28)==0x3a8c);
+                assert(crossing_pixel(face,floor-18)==0x1928);
+                assert(crossing_pixel(x-4*lower->facing,floor)==0xfd82);
+                assert(crossing_pixel(edge-13*lower->facing,floor-53)!=0x1928);
+                int beyond=edge+66*lower->facing;
+                assert(beyond>=0 && beyond<240);
+                assert(crossing_pixel(beyond,floor+1)==T_BG);
+                walls++;
+            }
+        }
+    }
+    sw_light_disabled=0;
+    assert(bridges==18 && walls>=8);
+    printf("RGB565 solid bridge sections=%u lower wall/landing contacts=%u height=%u\n",
+           bridges,walls,graph_h());
+}
+
 static void check_rendered_contacts(void)
 {
     /* Mid-bay frames place the witnesses below the sign and leave at
@@ -242,7 +508,7 @@ static void check_rendered_contacts(void)
     for (unsigned frame = 0; frame < 8; frame++) {
         observations = 0;
         ui.force = 1;
-        subway_frame(15*SW_BAR + frame*8192,0x106);
+        subway_frame(14*SW_BAR + frame*4096,0x106);
         for (unsigned j = 0; j < observations; j++) {
             observed_rect a = observed[j];
             if (a.kind != SW_OBS_SHOE || a.x < 0 || a.xx >= 240 ||
@@ -516,7 +782,7 @@ static void check_light_pixels(int large)
     static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
                                      5u<<16, 7u<<16, 12u<<16, 13u<<16,
                                      14u<<16, 15u<<16, 18u<<16, 19u<<16};
-    unsigned lit_pixels[2] = {0,0}, edge = 0, cross_band = 0;
+    unsigned lit_pixels[SW_LIGHT_LAYERS] = {0,0}, edge = 0, cross_band = 0;
     unsigned palettes = 0, platform_strengths = 0;
     for (unsigned palette = 0; palette < NPALETTES; palette++) {
         stage_setup(0);
@@ -536,7 +802,7 @@ static void check_light_pixels(int large)
             sw_light_disabled = 0;
             subway_frame(phases[k],0x106);
             assert(geometry == fnv(1,sw_geometry.stroke,sw_geometry.count*sizeof(sw_stroke)));
-            for (unsigned layer = 0; layer < 2; layer++) {
+            for (unsigned layer = 0; layer < SW_LIGHT_LAYERS; layer++) {
                 for (unsigned j = 0; j < sw_lighting.count[layer]; j++) {
                     ca_fm1_light l = sw_lighting.light[layer][j];
                     if (!layer) platform_strengths |= 1u << l.strength;
@@ -545,7 +811,7 @@ static void check_light_pixels(int large)
                         cross_band |= l.y < (int)cut && l.y + l.h > (int)cut;
                 }
             }
-            for (unsigned pass = 0; pass < 2; pass++) {
+            for (unsigned pass = 0; pass < SW_LIGHT_LAYERS; pass++) {
                 for (unsigned top = 0; top < graph_h(); top = cv_end) {
                     cv_band(240,graph_h(),0,top);
                     cv_oy = 0;
@@ -563,8 +829,8 @@ static void check_light_pixels(int large)
                         int layer = -1;
                         unsigned alpha = 0;
                         uint16_t tint = 0;
-                        for (unsigned a = 0; a < 2; a++) {
-                            if (!a && y < sw_lighting.platform_top) continue;
+                        for (unsigned a = 0; a < SW_LIGHT_LAYERS; a++) {
+                            if ((!a && y < sw_lighting.platform_top) || x<sw_lighting.left[a] || x>=sw_lighting.right[a]) continue;
                             for (unsigned j = 0; j < sw_lighting.count[a]; j++) {
                                 ca_fm1_light light = sw_lighting.light[a][j];
                                 unsigned coverage = ca_fm1_light_alpha(light,x,y);
@@ -577,7 +843,7 @@ static void check_light_pixels(int large)
                         }
                         if (layer != (int)pass && (layer >= 0 || pass)) continue;
                         uint16_t expected = unlit[at];
-                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < (phases[k] >= 14u*65536 && phases[k] < 18u*65536 ? 114 : 89) && y >= 4 && y < 22)) {
+                        if (alpha && !cv_px[(y-top)*240+x] && !(x >= 4 && x < 114 && y >= 4 && y < 22)) {
                             if (palette == UI_GREY_INDEX || palette == UI_BW_INDEX)
                                 tint = bp_luma(T_BG) < 85 ? 0xbdf7 : 0x6b4d;
                             uint16_t old = swap16(expected);
@@ -601,18 +867,91 @@ static void check_light_pixels(int large)
         palettes += changed_under_theme > 100;
     }
     assert(platform_strengths == ((1u << 2) | (1u << CA_FM1_LIGHT_ALPHA)));
-    assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1]);
+    assert(palettes == NPALETTES && edge && cross_band && lit_pixels[0] && lit_pixels[1] && lit_pixels[2]);
     printf("Light masks large=%d themes=%u platform=%u street=%u edge=%u cross_band=%u\n",
            large,palettes,lit_pixels[0],lit_pixels[1],edge,cross_band);
 }
 
+static int check_route(void)
+{
+    sw_endpoint ends[NELEM(sw_ends)];
+    memcpy(ends,sw_ends,sizeof ends);
+#ifdef BGIRL_SUBWAY_ROUTE_NEGATIVE_CONTROL
+    ends[WATER_OVER].floor++;
+    if (sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_CONTACT) {
+        fputs("Broken connection: grade floor contact mismatch\n",stderr);
+        return 1;
+    }
+    abort();
+#else
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_VALID);
+    ends[ROOM_DOOR].facing=1;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_FACING);
+    ends[ROOM_DOOR]=sw_ends[ROOM_DOOR];
+    ends[ROOM_DOOR].width=0;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_APERTURE);
+    ends[ROOM_DOOR]=sw_ends[ROOM_DOOR];
+    ends[ROOM_DOOR].owner=SW_PIER;
+    assert(sw_validate(ends,NELEM(ends),sw_links,NELEM(sw_links),sw_legs,NELEM(sw_legs))==SW_ENDPOINT);
+    for (unsigned i=0; i<NELEM(sw_legs); i++) {
+        const sw_leg *leg=sw_legs+i;
+        const sw_link *link=sw_links+leg->link;
+        const sw_endpoint *a=sw_ends+(leg->reverse?link->b:link->a);
+        const sw_endpoint *b=sw_ends+(leg->reverse?link->a:link->b);
+        unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
+        sw_route entry=sw_journey(start), mid=sw_journey((start+end)/2), arrival=sw_journey(end);
+        assert(entry.place==a->place && entry.x==sw_world_x(a) && entry.eye==a->floor-SW_FLOOR);
+        assert(mid.leg==leg && mid.place==a->place && mid.target==b->place);
+        assert(mid.progress==SW_BAR/2 && mid.eye==(a->floor+b->floor)/2-SW_FLOOR);
+        assert(arrival.place==b->place && arrival.x==sw_world_x(b) && arrival.eye==b->floor-SW_FLOOR);
+        const unsigned bounds[]={start,end};
+        for (unsigned j=0; j<NELEM(bounds); j++) {
+            sw_route p=sw_journey(bounds[j]-1), q=sw_journey(bounds[j]), r=sw_journey(bounds[j]+1);
+            assert(abs(p.x-q.x)<=1 && abs(q.x-r.x)<=1);
+            assert(abs(p.eye-q.eye)<=1 && abs(q.eye-r.eye)<=1);
+        }
+    }
+    assert(sw_journey(SW_LOOP).place==SW_STREET && sw_journey(SW_LOOP).x==0);
+    assert(SW_WORLD-sw_journey(SW_LOOP-1).x<=1);
+    assert(sw_valid_districts(&sw_reach,sw_ends,sw_links,NELEM(sw_links)));
+    puts("Authored graph and route boundary continuity PASS");
+    return 0;
+#endif
+}
+
 int main(int argc, char **argv)
 {
+    if (check_route()) return 1;
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
     check_attachments(220);
     check_attachments(102);
 #endif
     assert(argc == 2);
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+    if (getenv("BGIRL_NATIVE_MASK_ORACLE")) {
+        for (int large=0; large<2; large++) {
+            stage_setup(0); pal(UI_STUDIO_INDEX);
+            ui_home_view=HV_SUBWAY;
+            ui_prefs=large ? PREF_LARGE : 0;
+            song.playing=1;
+            check_relocated_grade();
+            check_landmark_masks();
+        }
+        return 0;
+    }
+    const char *door_only=getenv("BGIRL_NATIVE_DOOR_ORACLE");
+    if (door_only) {
+        int failed=0;
+        for (int large=0; large<2; large++) {
+            stage_setup(0); pal(UI_STUDIO_INDEX);
+            ui_home_view=HV_SUBWAY;
+            ui_prefs=large ? PREF_LARGE : 0;
+            song.playing=1;
+            failed|=check_door_rasters(argv[1],large,door_only);
+        }
+        return failed;
+    }
+#endif
     const uint32_t phases[] = {0,2*65536+32768,3*65536+32768,4*65536,5*65536,
         5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536,15*65536,16*65536,17*65536,
         18*65536+32768,19*65536+32768,20*65536,28*65536+32768,
@@ -627,7 +966,7 @@ int main(int argc, char **argv)
     if (!capture_seed) capture_seed = 0x106;
     int sparse = getenv("BGIRL_NATIVE_SUBWAY_SPARSE") != NULL;
 #ifndef BGIRL_PARENT_SUBWAY
-    unsigned max_cells = 0, max_submissions = 0;
+    unsigned max_cells = 0, max_submissions = 0, max_clipped = 0;
     uint32_t peak_seed = 0, peak_phase = 0;
     int peak_large = 0;
     assert(sw_first(-1,64).cell == -1 && sw_first(-1,64).x == -63);
@@ -756,35 +1095,28 @@ int main(int argc, char **argv)
                     peak_large = large;
                 }
                 if (sw_geometry.attempted > max_attempts) max_attempts = sw_geometry.attempted;
+                if (sw_geometry.clipped > max_clipped) max_clipped = sw_geometry.clipped;
                 if (sw_geometry.cells > max_cells) max_cells = sw_geometry.cells;
             }
         }
 #endif
-        for (unsigned i = 0; i < NELEM(sw_edges); i++) {
-            const sw_edge *edge = &sw_edges[i];
-            uint32_t start = edge->bar * SW_BAR;
-            sw_route middle = sw_journey(start + SW_BAR);
-            assert(middle.place == edge->from && middle.target == edge->to);
-            assert(middle.progress == SW_BAR/2 && sw_eye(middle) == SW_RISE/2);
-            assert(sw_eye(sw_journey(start)) == sw_elevation(edge->from));
-            assert(sw_journey(start + 2*SW_BAR).place == edge->to);
-            assert(sw_eye(sw_journey(start + 2*SW_BAR)) == sw_elevation(edge->to));
-        }
-        assert(sw_journey(SW_LOOP).place == SW_STREET);
         song.playing = 0;
         (void)subway_frame(phases[7],0x106u);
         uint32_t frozen = subway_graph.paints, frozen_hash = graph_hash();
         for (unsigned i = 0; i < 16; i++) { fm1_ms += 71; ui_draw(); }
         assert(subway_graph.paints == frozen && graph_hash() == frozen_hash);
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
+        check_relocated_grade();
+        if (check_door_rasters(NULL,large,NULL)) return 1;
+        check_landmark_masks();
         check_rendered_contacts();
         check_rendered_upper_joints();
 #endif
         check_section_accent(argv[1],large);
     }
 #ifndef BGIRL_PARENT_SUBWAY
-    printf("Geometry maxima: cells=%u band submissions (capture seed)=%u dropped=0\n",
-           max_cells,max_submissions);
+    printf("Geometry maxima: cells=%u clipped=%u band submissions (capture seed)=%u dropped=0\n",
+           max_cells,max_clipped,max_submissions);
     printf("Peak seed=%u phase=%u large=%d\n",peak_seed,peak_phase,peak_large);
 #endif
     printf("Light peak contributors=%u visited=%u blended=%u rows=%u band-visits=%u scratch=%zu\n",

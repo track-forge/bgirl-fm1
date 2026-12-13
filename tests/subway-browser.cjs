@@ -5,8 +5,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const seed = Number(process.env.BGIRL_VISUAL_SEED || 0x106);
 const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
+const matched = process.env.BGIRL_SUBWAY_MATCHED === '1';
 const sparse = process.env.BGIRL_SUBWAY_SPARSE === '1';
 const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
+// Quarter-bar authored leg schedule (docs/ui/SUBWAY_ART_RUNBOOK.md).
+const legs = [[.25,.75,'door-in'],[1.25,1.75,'door-out'],[2,4,'stairs-down'],
+  [12,14,'stairs-up'],[14.5,15.5,'over-to-street'],[16.5,17.5,'over-to-waterfront'],
+  [18,20,'waterfront-down'],[28,30,'street-up']];
 const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
 const distribution = samples => {
   const a = [...samples].sort((x,y) => x-y);
@@ -23,7 +28,7 @@ const distribution = samples => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(seed => {
+    await page.addInitScript(({seed,matched}) => {
       const AW = AudioWorkletNode;
       window.AudioWorkletNode = class extends AW {
         constructor(...args) {
@@ -31,6 +36,7 @@ const distribution = samples => {
           window.testNode = this;
           window.audioLoad = [];
           this.port.addEventListener('message', e => {
+            if (matched && e.data.lcd) window.lcdMeta = e.data.lcd;
             if (e.data.load !== undefined) audioLoad.push(e.data.load);
           });
           const send = this.port.postMessage.bind(this.port);
@@ -45,9 +51,20 @@ const distribution = samples => {
       CanvasRenderingContext2D.prototype.putImageData = function (...args) {
         if (this.canvas.id === 'screen' && window.paintTimes.length < 5000)
           window.paintTimes.push(performance.now());
-        return put.apply(this,args);
+        const result = put.apply(this,args);
+        if (this.canvas.id === 'screen' && window.lcdRecording && window.lcdMeta) {
+          const [playing,phase,paint,y,h,distance,rate,bpm] = window.lcdMeta;
+          if (playing && h && window.lcdRecording.at(-1)?.paint !== paint) {
+            const lcd = window.lcdCrop ||= document.createElement('canvas');
+            if (lcd.width !== 240 || lcd.height !== h) { lcd.width=240; lcd.height=h; }
+            lcd.getContext('2d').drawImage(this.canvas,0,y,240,h,0,0,240,h);
+            window.lcdRecording.push({phase:(phase&0x3fffff)/65536,paint,route:distance/131072,
+              rate,bpm,ms:performance.now(),png:lcd.toDataURL().split(',')[1]});
+          }
+        }
+        return result;
       };
-    },seed);
+    },{seed,matched});
     const screen = page.locator('#screen');
     const boot = async () => {
       await page.locator('#go').click();
@@ -148,6 +165,7 @@ const distribution = samples => {
         } else {
           await turn('KNOB 1',1);
         }
+        if (matched) await page.evaluate(() => { window.lcdRecording = []; });
         await tap('PLAY / STOP');
         const started = await info();
         assert.equal(started[6],1);
@@ -162,6 +180,8 @@ const distribution = samples => {
         await page.evaluate(() => { window.paintTimes = []; window.audioLoad = []; });
         const deadline = Date.now()+95000;
         const moving = new Set(), captures = new Set();
+        const authored = started.length >= 33;
+        const crossed = new Set();
         const series = [];
         const firstTime = Date.now();
         let end = started;
@@ -170,12 +190,15 @@ const distribution = samples => {
           assert.equal(end[6],1);
           {
             const phase = (end[26]&0x3fffff)/65536;
+            const route = authored ? end[30]/131072 : undefined;
+            const leg = authored ? legs.find(([a,b]) => route>=a && route<b) : undefined;
+            if (leg) crossed.add(leg[2]);
             const frame = `${name}-frames/${String(series.length).padStart(3,'0')}.png`;
             if (!sparse) {
               fs.mkdirSync(`${out}/${name}-frames`,{recursive:true});
               await capture(frame.slice(0,-4),[y,h]);
             }
-            series.push({frame:sparse ? undefined : frame,phase,ms:Date.now()-firstTime,paint:end[27]});
+            series.push({frame:sparse ? undefined : frame,phase,route,leg:leg?.[2],ms:Date.now()-firstTime,paint:end[27]});
             for (const [at,stage] of milestones) {
               if (phase>=at && phase<at+.4 && !captures.has(stage)) {
                 await capture(`${name}-${stage}-${phase.toFixed(3)}`);
@@ -187,6 +210,27 @@ const distribution = samples => {
           }
           await page.waitForTimeout(110);
         }
+        if (matched) {
+          const dir = `${out}/${name}-matched`;
+          fs.mkdirSync(dir,{recursive:true});
+          const n = await page.evaluate(() => {
+            window.lcdReceipt = window.lcdRecording;
+            window.lcdRecording = null;
+            return window.lcdReceipt.length;
+          });
+          const frames = [];
+          for (let i=0;i<n;i+=40) {
+            for (const {png,...row} of await page.evaluate(i => window.lcdReceipt.slice(i,i+40),i)) {
+              row.frame = `${String(frames.length).padStart(4,'0')}.png`;
+              fs.writeFileSync(`${dir}/${row.frame}`,Buffer.from(png,'base64'));
+              frames.push(row);
+            }
+          }
+          assert.ok(frames.length>200 && frames.every(f=>f.rate===1 && f.bpm===frames[0].bpm),
+            `Expected instrumented AudioWorklet at K1 rate 1: ${frames.length} frames; rates=${[...new Set(frames.map(f=>f.rate))]}`);
+          const missed = frames.slice(1).reduce((n,f,i)=>n+Math.max(0,f.paint-frames[i].paint-1),0);
+          fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({seed,width:240,height:h,missed,frames}));
+        }
         const times = await page.evaluate(() => window.paintTimes);
         const intervals = times.slice(1).map((t,i)=>t-times[i]);
         console.log(name,JSON.stringify({lcdFrames:times.length,interval:distribution(intervals),
@@ -196,6 +240,7 @@ const distribution = samples => {
         fs.writeFileSync(`${out}/${name}-frames.json`,JSON.stringify({seed,width:240,height:h,series}));
         {
           assert.equal(captures.size,milestones.length,JSON.stringify([...captures]));
+          if (authored) assert.equal(crossed.size,legs.length,JSON.stringify([...crossed]));
           assert.ok(moving.size>40);
           assert.ok(end[27]-started[27]>200);
         }
@@ -210,7 +255,69 @@ const distribution = samples => {
           await capture(name+'-stopped');
           await page.screenshot({path:`${out}/${name}-panel.png`,fullPage:true});
         }
-        if (viewport) {
+        if (viewport && started.length >= 33) {
+          if (matched) {
+            const door = await info();
+            assert.ok(door[30]/131072 > .5 && door[30]/131072 < 1.25);
+            const edges = {hold:door};
+            await turn('KNOB 1',1);
+            edges.slow = await info();
+            await turn('KNOB 1',-2);
+            edges.fast = await info();
+            assert.equal(edges.slow[31],2);
+            assert.equal(edges.fast[31],0);
+            for (const snapshot of Object.values(edges)) {
+              assert.equal(snapshot[30],door[30]);
+              assert.equal(snapshot[32],door[32]);
+            }
+            await tap('PLAY / STOP',30);
+            edges.resume = await info();
+            assert.equal(edges.resume[6],1);
+            assert.ok(edges.resume[30]>door[30]);
+            await tap('PLAY / STOP',30);
+            await turn('KNOB 1',1);
+            fs.writeFileSync(`${out}/${name}-door-controls.json`,JSON.stringify(edges));
+          }
+          const events = [];
+          await turn('KNOB 1',1); // slow before the probe, making the leg window longer
+          await tap('PLAY / STOP');
+          const untilLeg = Date.now()+15000;
+          let approach;
+          do {
+            approach = await info();
+            if (approach[30]/131072 >= 2.12 && approach[30]/131072 < 2.65) break;
+            await page.waitForTimeout(35);
+          } while (Date.now()<untilLeg);
+          assert.ok(approach[30]/131072 >= 2.12 && approach[30]/131072 < 2.65);
+          const event = async label => {
+            const a = await info();
+            events.push({label,running:a[6],phase:a[26]&0x3fffff,route:a[30]/131072,rate:a[31],bpm:a[32]});
+            await capture(name+'-'+label,[y,h]);
+            return a;
+          };
+          await event('crossing-play');
+          await tap('PLAY / STOP');
+          const stoppedInFlight = await event('crossing-stop');
+          assert.equal(stoppedInFlight[6],0);
+          assert.ok(stoppedInFlight[30]/131072 < 4);
+          await turn('KNOB 1',-2);
+          const fast = await event('crossing-fast-stopped');
+          assert.equal(fast[30],stoppedInFlight[30]);
+          assert.equal(fast[32],stoppedInFlight[32]);
+          assert.equal(fast[31],0);
+          await tap('PLAY / STOP',30);
+          const resumed = await event('crossing-resume');
+          assert.equal(resumed[6],1);
+          assert.ok(resumed[30]>fast[30] && resumed[30]/131072<4);
+          await turn('KNOB 1',2);
+          const slow = await event('crossing-slow-playing');
+          assert.equal(slow[31],2);
+          assert.equal(slow[32],fast[32]);
+          assert.ok(slow[30]>=resumed[30]);
+          fs.writeFileSync(`${out}/${name}-controls.json`,JSON.stringify(events));
+          await tap('PLAY / STOP');
+          await turn('KNOB 1',-1);
+        } else if (viewport) {
           await tap('PLAY / STOP');
           await turn('KNOB 1',-1);
           await capture(name+'-speed-playing');
