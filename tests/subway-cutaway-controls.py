@@ -73,7 +73,23 @@ light_fixtures = {
         "sw_fill(left-p.trim,bottom,right+p.trim,100,SW_MORTAR); sw_lighting.before[2]=sw_geometry.count;",
         "Warehouse portal beam occlusion failure"),
 }
-all_fixtures = {**fixtures, **door_fixtures, **light_fixtures}
+attachment_fixtures = {
+    "wash-detached": ("sw_receive_light(2,lamp,beam_top,64,beam_height,",
+                      "sw_receive_light(2,lamp+8,beam_top,64,beam_height,", "wash-attach", "wash attachment"),
+    "fan-detached": ("sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);",
+                     "sw_line(emitter+7,SW_EMITTER_Y,emitter+7+swing+ray,97,SW_LASER);",
+                     "fan-attach", "fan-attach"),
+    "fan-frozen": ("unsigned cycle=word&(SW_BAR-1);", "unsigned cycle=0;",
+                   "fan-motion", "fan-motion"),
+    "fan-over-mask": ("sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);",
+                      "{ sw_geometry.left=0; sw_geometry.right=SW_WIDTH; "
+                      "sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER); "
+                      "sw_geometry.left=left; sw_geometry.right=right; }",
+                      "fan-mask", "fan-mask"),
+}
+all_fixtures = {**fixtures, **door_fixtures, **light_fixtures,
+                **{k: (old, new, f"Warehouse {witness} failure")
+                   for k, (old, new, _, witness) in attachment_fixtures.items()}}
 for name in sys.argv[2:] or all_fixtures:
     mutation = all_fixtures[name]
     fixture = out / "fixture.i"
@@ -86,14 +102,15 @@ for name in sys.argv[2:] or all_fixtures:
     else:
         fixture.write_text(baseline)
     subprocess.run([cc, *flags, str(fixture), "-lm", "-o", str(exe)], check=True)
-    env = ({"BGIRL_NATIVE_DOOR_ORACLE": "lights"} if name in light_fixtures else
+    env = ({"BGIRL_NATIVE_DOOR_ORACLE": attachment_fixtures[name][2]} if name in attachment_fixtures else
+           {"BGIRL_NATIVE_DOOR_ORACLE": "lights"} if name in light_fixtures else
            {"BGIRL_NATIVE_DOOR_ORACLE": "path"} if name in door_fixtures else
            {"BGIRL_NATIVE_MASK_ORACLE": "1"})
     result = subprocess.run([str(exe), str(out)], text=True, capture_output=True,
                             env={**os.environ, **env})
     (out / f"{name}.log").write_text(result.stdout + result.stderr)
     if mutation:
-        message = witness if name in door_fixtures or name in light_fixtures else f"Cutaway {witness} "
+        message = witness if name in door_fixtures or name in light_fixtures or name in attachment_fixtures else f"Cutaway {witness} "
         if result.returncode != 1 or message not in result.stderr:
             raise RuntimeError(f"{name}: expected {witness}; see {out / (name + '.log')}")
         print(f"{name}: rejected by {witness}", flush=True)

@@ -263,7 +263,8 @@ static int fully_inside(void)
 {
     return crossing_pixel(0,0)==0x29a9 && crossing_pixel(239,0)==0x29a9 &&
            crossing_pixel(0,98)==0x41cd && crossing_pixel(239,98)==0x41cd &&
-           crossing_pixel(120,88)==0x8b78;
+           (crossing_pixel(116,88)==0x8b78 || crossing_pixel(120,88)==0x8b78 ||
+            crossing_pixel(124,88)==0x8b78);
 }
 
 static int check_door_path(const char *out, uint32_t seed, int large)
@@ -417,10 +418,161 @@ static int check_warehouse_lights(int large)
     return failed;
 }
 
+/* Compare complete final paints; locate fixture ink independently of
+ * the effects. Pixel coordinates here are LCD rows, not logical room Y. */
+static uint16_t warehouse_pixels[2][220][SW_WIDTH];
+
+static void warehouse_paint(uint32_t phase, uint32_t word, int effect, int off, int slot)
+{
+    subway_ui.active=subway_ui.initialized=1;
+    subway_ui.distance=2*phase;
+    subway_ui.last_word=word;
+    BG_SNAPSHOT_STORE(&subway_state,word);
+    ui.force=1;
+    sw_light_disabled=effect==0 && off;
+#ifdef BGIRL_WAREHOUSE_FAN_WITNESS
+    sw_fan_disabled=effect==1 && off;
+    sw_emitter_disabled=effect==2 && off;
+#endif
+    draw_subway();
+    sw_light_disabled=0;
+#ifdef BGIRL_WAREHOUSE_FAN_WITNESS
+    sw_fan_disabled=sw_emitter_disabled=0;
+#endif
+    check_light_work();
+    assert(graph_h()==220 && !sw_geometry.dropped && !sw_lighting.overflow);
+    for (unsigned y=0;y<220;y++)
+        for (unsigned x=0;x<SW_WIDTH;x++)
+            warehouse_pixels[slot][y][x]=swap16(host_screen[(graph_y()+y)*SW_WIDTH+x]);
+}
+
+static int warehouse_delta(int x, int y)
+{
+    return warehouse_pixels[0][y][x]!=warehouse_pixels[1][y][x];
+}
+
+static int check_warehouse_attachments(int large, const char *only)
+{
+    int fail=0;
+    for (unsigned seed=0x106;seed<=0x107;seed++) {
+        subway_seed=seed;
+        if (!strcmp(only,"wash-attach")) {
+            unsigned complete=0, edge=0;
+            for (unsigned offset=0;offset<SW_BAR;offset+=SW_BAR/16) {
+                uint32_t phase=8*SW_BAR+offset;
+                int world=sw_journey(phase).x;
+                warehouse_paint(phase,SUB_RUNNING|8192,0,1,0);
+                warehouse_paint(phase,SUB_RUNNING|8192,0,0,1);
+                for (int cell=-1;cell<=5;cell++) {
+                    int lens=SW_WIDTH/2-world+128*cell+57;
+                    if (lens<-2 || lens>SW_WIDTH+1) continue;
+                    const int rows[]={73,77,81};
+                    for (unsigned i=0;i<NELEM(rows);i++) {
+                        int row=rows[i], first=240,last=-1;
+                        for (int x=clamp(lens-22,0,240);x<clamp(lens+23,0,240);x++)
+                            if (warehouse_delta(x,row)) {
+                                if (first==240) first=x;
+                                last=x;
+                            }
+                        int clipped=lens<12||lens>227;
+                        /* Unclipped penumbra centered to half-pixel;
+                         * at the LCD edge check the surviving intersection. */
+                        int bad=clipped ?
+                            ((lens<0 || lens>=240) ? (i==2 && (last<0 ||
+                               (lens<0 ? first!=0 : last!=239))) :
+                              (last<0 || first>lens || last<lens-1)) :
+                            (last<first || abs(first+last+1-2*lens)>1);
+                        if (lens>=0 && lens<240) bad|=warehouse_pixels[0][72][lens]!=0xbff6;
+                        if (bad) {
+                            fprintf(stderr,"Warehouse wash attachment failure seed=%x phase=%u lens=%d row=%d span=%d..%d\n",
+                                    seed,phase,lens,row,first,last);
+                            fail=1;
+                        }
+                        if (clipped) edge++;
+                        else complete++;
+                    }
+                }
+            }
+            assert(complete && edge);
+            printf("Wash RGB565 layout=%d seed=%x centered rows=%u edge rows=%u\n",large,seed,complete,edge);
+        } else if (!strcmp(only,"fan-attach") || !strcmp(only,"fan-motion")) {
+            unsigned mounts=0, near=0, depth=0, moved=0;
+            for (unsigned offset=0;offset<SW_BAR;offset+=SW_BAR/8) {
+                uint32_t phase=8*SW_BAR+offset;
+                int source[SW_WIDTH], count=0;
+                warehouse_paint(phase,SUB_RUNNING,2,1,0);
+                warehouse_paint(phase,SUB_RUNNING,2,0,1);
+                for (int x=42;x<198;x++)
+                    if (warehouse_pixels[1][169][x]==0xfed0 && warehouse_delta(x,169) &&
+                        warehouse_pixels[1][169][x-2]==0xfed0 &&
+                        warehouse_pixels[1][169][x+2]==0xfed0 &&
+                        warehouse_pixels[0][169][x]==0x1928)
+                        source[count++]=x;
+                mounts+=count;
+                for (int direction=0;direction<2;direction++) {
+                    uint32_t word=SUB_RUNNING|direction*(SW_BAR/2);
+                    warehouse_paint(phase,word,1,1,0);
+                    warehouse_paint(phase,word,1,0,1);
+                    for (int j=0;j<count;j++) {
+                        int x=source[j], n=0, hits=0, opposite=0;
+                        for (int k=-3;k<=3;k++) n+=warehouse_delta(x+k,171);
+                        for (int ray=-12;ray<=12;ray+=12) {
+                            int swing=direction ? 28 : -28;
+                            int end=x+swing+ray;
+                            int mid=x+(swing+ray)*26/44;
+                            hits+=warehouse_delta(end,213) &&
+                                  (warehouse_delta(mid-1,195) || warehouse_delta(mid,195) ||
+                                   warehouse_delta(mid+1,195));
+                            opposite+=warehouse_delta(x-swing+ray,213);
+                        }
+                        near+=n>0;
+                        int on_floor=0;
+                        for (int k=-40;k<=40;k++) on_floor+=warehouse_delta(x+k,213);
+                        depth+=on_floor>=3;
+                        moved+=hits==3 && opposite<3;
+                    }
+                }
+            }
+            int bad=!strcmp(only,"fan-motion") ? !mounts || moved!=2*mounts :
+                     !mounts || near!=2*mounts || depth!=2*mounts;
+            if (bad) fprintf(stderr,"Warehouse %s failure seed=%x mounts=%u contact=%u depth=%u moved=%u\n",
+                             only,seed,mounts,near,depth,moved);
+            printf("Fan RGB565 layout=%d seed=%x mounts=%u contact=%u depth=%u moved=%u\n",
+                   large,seed,mounts,near,depth,moved);
+            fail|=bad;
+        } else {
+            unsigned rays=0, leaks=0;
+            const unsigned start[]={47*SW_BAR,61*SW_BAR/4}, end[]={SW_LOOP,17*SW_BAR};
+            for (unsigned door=0;door<NELEM(start);door++)
+                for (uint32_t phase=start[door];phase<end[door];phase+=SW_BAR/64) {
+                    sw_portal p=sw_warehouse_portal(sw_journey(phase));
+                    int near=clamp(p.depth,0,32),half=p.width/2+near*5;
+                    if (!p.visible || near>=32 || (near>=22 && p.center-half<=0 &&
+                        p.center+half>=SW_WIDTH-1)) continue;
+                    if (p.exit && p.depth<0) half+=p.depth;
+                    warehouse_paint(phase,SUB_RUNNING|phase%SW_BAR,1,1,0);
+                    warehouse_paint(phase,SUB_RUNNING|phase%SW_BAR,1,0,1);
+                    for (int y=0;y<220;y++) for (int x=0;x<240;x++) if (warehouse_delta(x,y)) {
+                        rays++;
+                        if (half<0 || x<p.center-half || x>p.center+half ||
+                            y<169 || y>213 || (y>=(SW_FLOOR+near)*220/100)) leaks++;
+                    }
+                }
+            if (!rays || leaks) fprintf(stderr,"Warehouse fan-mask failure seed=%x rays=%u leaks=%u\n",seed,rays,leaks);
+            printf("Fan portal layout=%d seed=%x rays=%u leaks=%u\n",large,seed,rays,leaks);
+            fail|=!rays || leaks;
+        }
+    }
+    return fail;
+}
+
 static int check_door_rasters(const char *out, int large, const char *only)
 {
     int failed=0;
     if (!only || !strcmp(only,"lights")) failed|=check_warehouse_lights(large);
+    const char *witnesses[]={"wash-attach","fan-attach","fan-motion","fan-mask"};
+    for (unsigned i=0;i<NELEM(witnesses);i++)
+        if (!only || !strcmp(only,witnesses[i])) failed|=check_warehouse_attachments(large,witnesses[i]);
     sw_light_disabled=1;
     for (uint32_t seed=0x106; seed<=0x107; seed++) {
         if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);

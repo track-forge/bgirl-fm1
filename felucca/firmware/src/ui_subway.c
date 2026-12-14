@@ -201,7 +201,7 @@ static sw_validation sw_validate(const sw_endpoint *ends, unsigned n,
 }
 #endif
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
-       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_ROOM_WALL, SW_ROOM_FLOOR, SW_ROOM_TRIM, SW_INKS, SW_FILL = 128 };
+       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_ROOM_WALL, SW_ROOM_FLOOR, SW_ROOM_TRIM, SW_LASER, SW_EMITTER, SW_INKS, SW_FILL = 128 };
 typedef struct {
     sw_place place, target;
     uint32_t progress; /* Q16 along the directed leg; zero on a landing. */
@@ -825,7 +825,19 @@ static sw_portal sw_warehouse_portal(sw_route route)
                        sw_links[east?EXIT_DOOR:SIDE_DOOR].cover};
 }
 
-static void sw_warehouse(sw_route route, uint32_t phase, int left, int right)
+enum { SW_LENS_TOP = 30, SW_LENS_BOTTOM = 33, SW_EMITTER_Y = 77 };
+
+static int sw_deck(int base, uint32_t cast)
+{
+    return base+((cast&16) ? 4+(cast&15) : 73+((cast>>8)&7));
+}
+
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+#define BGIRL_WAREHOUSE_FAN_WITNESS 1
+static int sw_fan_disabled, sw_emitter_disabled;
+#endif
+
+static void sw_warehouse(sw_route route, int left, int right)
 {
     int world=route.x;
     if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;
@@ -847,29 +859,39 @@ static void sw_warehouse(sw_route route, uint32_t phase, int left, int right)
     sw_lighting.before[2]=sw_geometry.count;
     /* At LCD height 220 the nominal cone is 86 rows. Keep its origin
      * attached to the lamp but fit the adapter's supported footprint. */
-    int beam_top=sw_screen_y(31);
+    int beam_top=sw_screen_y(SW_LENS_BOTTOM)-2;
     int beam_height=clamp(sw_screen_y(70)-beam_top,1,CA_FM1_LIGHT_H);
     for (int cell=-1; cell<=5; cell++) {
         int base=SW_WIDTH/2-world+128*cell, lamp=base+57;
         if (base+128<left || base>=right) continue;
         sw_geometry.cells++;
-        int sway=(int)((phase>>10)&31u);
-        if ((phase>>15)&1u) sway=31-sway;
-        sw_receive_light(2,lamp+sway/2-8,beam_top,64,beam_height,
+        sw_receive_light(2,lamp,beam_top,64,beam_height,
                          drop?0xf81f:0x47fe,2+beat+2*drop);
+    }
+    /* One sweep per four beats. The phase mask repeats on a whole cycle;
+     * camera speed, display refresh and stop do not drive the angles. */
+    unsigned cycle=word&(SW_BAR-1);
+    unsigned ramp=cycle<=SW_BAR/2 ? cycle : SW_BAR-cycle;
+    int swing=(int)((ramp*112u+SW_BAR/2)/SW_BAR)-28;
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+    if (!sw_fan_disabled)
+#endif
+    for (int cell=-1; cell<=5; cell++) {
+        int base=SW_WIDTH/2-world+128*cell;
+        if (base+151<left || base-20>=right) continue;
+        int emitter=sw_deck(base,sw_hash(subway_seed,SW_INTERIOR,cell))+18;
+        if (emitter+40<left || emitter-40>=right) continue;
+        for (int ray=-12; ray<=12; ray+=12)
+            sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);
     }
     for (int cell=-1; cell<=5; cell++) {
         uint32_t cast=sw_hash(subway_seed,SW_INTERIOR,cell);
         int base=SW_WIDTH/2-world+128*cell, lamp=base+57;
         if (base+128<left || base>=right) continue;
-        sw_line(lamp,20,lamp,30,SW_ROOM_TRIM);
-        sw_fill(lamp-6,30,lamp+6,33,drop?SW_TAG:SW_LIGHT);
-        int stack=base+4+(cast&15), deck=base+73+((cast>>8)&7);
-        if (cast&16) {
-            int x=stack;
-            stack=deck;
-            deck=x;
-        }
+        sw_line(lamp,20,lamp,SW_LENS_TOP,SW_ROOM_TRIM);
+        sw_fill(lamp-6,SW_LENS_TOP,lamp+6,SW_LENS_BOTTOM,drop?SW_TAG:SW_LIGHT);
+        int stack=base+((cast&16) ? 73+((cast>>8)&7) : 4+(cast&15));
+        int deck=sw_deck(base,cast);
         sw_fill(stack,42,stack+23,77,SW_SHADOW);
         sw_art(&sw_warehouse_speaker_recipe,stack,42,1,structure);
         sw_fill(deck,60,deck+37,77,SW_SHADOW);
@@ -877,6 +899,10 @@ static void sw_warehouse(sw_route route, uint32_t phase, int left, int right)
         sw_fill(deck+13,59,deck+23,63,SW_ROOM_TRIM);
         sw_line(deck+3,58,deck+11,58,SW_LIGHT);
         sw_line(deck+25,58,deck+34,58,SW_LIGHT);
+#ifdef BGIRL_SUBWAY_LIGHT_TEST
+        if (!sw_emitter_disabled)
+#endif
+        sw_fill(deck+16,76,deck+20,SW_EMITTER_Y,SW_EMITTER);
         const cfa_recipe *motif=sw_slot_street.variants[(cast>>12)%3];
         sw_art(motif,deck+6,39,1,neon);
     }
@@ -884,7 +910,7 @@ static void sw_warehouse(sw_route route, uint32_t phase, int left, int right)
     sw_geometry.right=SW_WIDTH;
 }
 
-static void sw_portal_paint(sw_portal p, uint32_t phase)
+static void sw_portal_paint(sw_portal p)
 {
     int near=clamp(p.depth,0,32);
     /* Exit width and trim differ; the sill remains on the street chord
@@ -905,7 +931,7 @@ static void sw_portal_paint(sw_portal p, uint32_t phase)
 #endif
     int l=clamp(left,0,SW_WIDTH), r=clamp(right+1,0,SW_WIDTH);
     if (l>=r) return;
-    sw_warehouse(p.route,phase,l,r);
+    sw_warehouse(p.route,l,r);
     /* Mask room top and bottom, including its wash. Cheeks remain opaque. */
     sw_fill(left-p.trim,0,right+p.trim,top,SW_SHADOW);
     sw_fill(left-p.trim,bottom,right+p.trim,100,SW_MORTAR);
@@ -1058,7 +1084,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     int near=clamp(portal.depth,0,32);
     int half=portal.width/2+near*5;
     if (portal.depth>=32 || (near>=22 && portal.center-half<=0 && portal.center+half>=SW_WIDTH-1)) {
-        sw_warehouse(route,phase,0,SW_WIDTH);
+        sw_warehouse(route,0,SW_WIDTH);
         return;
     }
     /* At x<512 in the east wing the aperture is already full. */
@@ -1073,7 +1099,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
         if (l==0 || r==SW_WIDTH) {
             sw_upper(SW_STREET,local,walk,eye,l==0?r:0,l==0?SW_WIDTH:l);
             sw_domain(0,SW_WIDTH);
-            sw_portal_paint(portal,phase);
+            sw_portal_paint(portal);
             return;
         }
         sw_geometry.hidden_left=l;
@@ -1102,7 +1128,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
             sw_grade_gate(a,b,link,route);
     }
     sw_geometry.hidden_left=sw_geometry.hidden_right=0;
-    if (portal.visible) sw_portal_paint(portal,phase);
+    if (portal.visible) sw_portal_paint(portal);
 }
 
 /* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum
@@ -1214,6 +1240,8 @@ static void draw_subway(void)
     uint16_t ink[SW_INKS] = {
         T_MID,T_TEXT,T_THEME,T_SUPPORT,T_ACCENT,T_PLAY,T_BG,T_SURF,T_SURF,T_BG,T_MID,T_MID,T_SUPPORT,T_SURF,T_MID,T_THEME
     };
+    ink[SW_LASER] = T_SUPPORT;
+    ink[SW_EMITTER] = T_ACCENT;
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
         ink[SW_MORTAR] = 0x3a8cu;
         ink[SW_BRICK] = 0xd450u;
@@ -1230,6 +1258,9 @@ static void draw_subway(void)
         ink[SW_ROOM_WALL] = 0x29a9u;
         ink[SW_ROOM_FLOOR] = 0x41cdu;
         ink[SW_ROOM_TRIM] = 0x8b78u;
+        ink[SW_LASER] = word & SUB_DROP ? (beat ? 0xecaf : 0xd40c)
+                                      : (beat ? 0xde8b : 0xce09);
+        ink[SW_EMITTER] = 0xfed0u;
         ink[SW_GLINT] = beat || section ? 0xfc9eu : 0xa45au;
     } else if (section || (beat && (word & SUB_DROP))) {
         ink[SW_LIGHT] = T_TEXT;

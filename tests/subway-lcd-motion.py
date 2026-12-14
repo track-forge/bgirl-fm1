@@ -64,7 +64,7 @@ else:
             with Image.open(root / row['frame']) as source:
                 image=source.convert('RGB')
                 solid=(all(rgb565(image,x,0)==0x29a9 and rgb565(image,x,98*height//100)==0x41cd
-                           for x in (0,239)) and rgb565(image,120,88*height//100)==0x8b78)
+                           for x in (0,239)) and any(rgb565(image,x,88*height//100)==0x8b78 for x in (116,120,124)))
                 detail=image.crop((0,52*height//100,240,52*height//100+1))
                 interior.append((solid,detail.tobytes()))
                 wall_beams.append(sum(rgb565(image,x,38*height//100) in beam_colors

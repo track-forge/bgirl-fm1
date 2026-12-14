@@ -543,3 +543,24 @@ candidate bar 46, where the new west approach stops matching street-only
 paints. Candidate bars [46,48) are measured independently, as are warehouse
 entry, hold, exit and the full visual cycle. These are host timings,
 not physical-device fit or deadlines.
+
+### Warehouse lighting attachment repair
+
+The hanging lens and wash share a world anchor. The wash begins behind the
+lens bottom so its first nonzero row meets the lens; it no longer follows the
+camera phase. The deck lens covers the common origin of three clipped floor
+strokes. A four-beat triangle sweeps their center through ±28 columns, with
+12-column endpoint spacing. Beat/DROP change ink, not geometry. The floor rays
+are drawn after the washes and before gear, then occluded by the usual portal
+trim and HUD. No additional light descriptors or stroke capacity are allocated.
+
+The native spatial harness supports `BGIRL_NATIVE_DOOR_ORACLE=wash-attach`,
+`fan-attach`, `fan-motion` and `fan-mask`. It compares effect-off and intact
+RGB565 paints: wash spans at LCD rows 73/77/81 against the lens at 72; the
+deck-mounted emitter at row 169 against near rays at 171, projected rays at
+195 and endpoints at 213. The mask pass compares every LCD pixel at both doors,
+including their opaque sill and cheeks. `tests/subway-cutaway-controls.py`
+independently shifts each attachment, freezes the fan, and bypasses its lateral
+clip. For timing, `tests/subway-cost.sh EXACT_82F69A6 OUT --warehouse-repair`
+compares the two 48-bar renderers, including warehouse cohorts; `--warehouse`
+still compares against the exact #128 stack parent.
