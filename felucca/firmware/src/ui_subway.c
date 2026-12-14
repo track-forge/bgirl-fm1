@@ -3,6 +3,8 @@
  * Lateral distance follows musical phase, not wall time or repaint count.
  */
 #include "../../../lib/cyberart-fm1-adapter/native.h"
+#include "subway_art_cutaway_tile.h"
+#include "subway_art_cutaway_post.h"
 #include "subway_art_wall.h"
 #include "subway_art_column.h"
 #include "subway_art_catalog.h"
@@ -475,10 +477,6 @@ static void sw_platform(uint32_t phase, uint32_t train_phase, int y)
 {
     if (y >= 100 || y + 99 < 0) return;
     int wall = phase * 16u >> 16, walk = phase * SW_WALK >> 16;
-    sw_fill(0,y+6,239,y+42,SW_TILE);
-    sw_fill(0,y+43,239,y+63,SW_TILE_LOW);
-    sw_line(0,y+8,239,y+8,SW_LIGHT);
-    sw_line(0,y+43,239,y+43,SW_TILE_JOINT);
     for (sw_strip bay = sw_first(wall,64); bay.x < SW_WIDTH; bay.cell++, bay.x += 64) {
         sw_geometry.cells++;
         int x = bay.x;
@@ -522,7 +520,7 @@ static void sw_platform(uint32_t phase, uint32_t train_phase, int y)
         }
     }
     sw_line(0,y+72,239,y+72,SW_STEEL);
-    sw_fill(0,y+SW_FLOOR,239,y+99,SW_SHADOW);
+    sw_fill(0,y+SW_FLOOR+4,239,y+99,SW_SHADOW);
     sw_line(0,y+SW_FLOOR,239,y+SW_FLOOR,SW_RAIL);
     sw_line(0,y+84,239,y+84,SW_MORTAR);
     for (sw_strip p = sw_first(walk,128); p.x < SW_WIDTH; p.x += 128) {
@@ -763,21 +761,29 @@ static void sw_platform_bounds(sw_route route, int *left, int *right)
     *right=clamp(east+SW_LANDING+1,0,SW_WIDTH);
 }
 
-static void sw_stairwall(const sw_endpoint *e, sw_route route)
+/* The rear masonry extends under the entire street, independently of
+ * the open platform reach. Its world phase agrees with the platform bays
+ * and wraps on a multiple of the tile period. Only the foreground train,
+ * walk, adverts and washes are confined to the lower sockets. */
+static void sw_cutaway(sw_route route)
 {
-    const int x=sw_relative(sw_world_x(e),route)+e->facing*SW_LANDING;
-    const int floor=e->floor-route.eye;
-    const int far=x+e->facing*64;
-    const int l=far<x?far:x, r=far<x?x:far;
-    if (r<0 || l>=SW_WIDTH || floor-60>=100) return;
-    /* Solid outboard enclosure. The flight and its landing are replayed
-     * over this mass; behind it the platform domain already ends. */
-    sw_fill(l,floor-60,r,floor+22,SW_SHADOW);
-    sw_fill(l,floor-60,r,floor-56,SW_STEEL);
-    sw_line(far,floor-45,x,floor-45,SW_MORTAR);
-    sw_line(far,floor-28,x,floor-28,SW_MORTAR);
-    sw_line(x,floor-60,x,floor+22,SW_TILE_JOINT);
-    sw_line(far,floor+3,x,floor+3,SW_STEEL);
+    int y=SW_RISE-route.eye, floor=y+SW_FLOOR;
+    int right=SW_WIDTH-1;
+#if defined(BGIRL_SUBWAY_SPATIAL_TEST) && defined(BGIRL_SUBWAY_BROKEN_WALL_CONTROL)
+    right-=24;
+#endif
+    sw_fill(0,y+6,right,y+42,SW_TILE);
+    sw_fill(0,y+43,right,y+63,SW_TILE_LOW);
+    sw_fill(0,y+64,right,floor-1,SW_MORTAR);
+    sw_fill(0,floor,right,floor+3,SW_STEEL);
+    sw_fill(0,floor+4,right,floor+21,SW_SHADOW);
+    sw_line(0,floor+21,right,floor+21,SW_MORTAR);
+    sw_line(0,y+43,right,y+43,SW_TILE_JOINT);
+    const uint8_t tile_ink[] = {0,SW_TILE_JOINT};
+    sw_geometry.right=right+1;
+    for (sw_strip tile=sw_first(route.x/2,64); tile.x<=right; tile.x+=64)
+        sw_art(&sw_cutaway_tile_recipe,tile.x,y+6,1,tile_ink);
+    sw_geometry.right=SW_WIDTH;
 }
 
 /* The close-up shares the left edge of the street shop aperture at
@@ -853,9 +859,14 @@ static void sw_stairs(const sw_endpoint *a, const sw_endpoint *b, sw_route route
         sw_line(left,p,right,p,SW_RAIL);
         sw_line(right,p,right,q,SW_RAIL);
     }
+    /* Matching returns and posts are reflected out onto the existing
+     * ledges; both posts meet the upper ends of the same landing chords. */
+    const uint8_t post_ink[] = {0,SW_LIGHT};
+    sw_art(&sw_cutaway_post_recipe,x,y-15,-a->facing,post_ink);
+    sw_art(&sw_cutaway_post_recipe,x+span,y+rise-15,-b->facing,post_ink);
     sw_line(x,y-15,x+span,y+rise-15,SW_LIGHT);
     sw_fill(x+span/2-2,y+rise/2-17,x+span/2+2,y+rise/2-14,SW_RAIL);
-    for (int i=0; i<=8; i+=2) {
+    for (int i=2; i<8; i+=2) {
         int p=y+rise*i/8, xx=x+span*i/8;
         sw_line(xx,p-15,xx,p,SW_STEEL);
     }
@@ -981,6 +992,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
         sw_districts(&sw_reach,sw_ends,sw_links,NELEM(sw_links),route,local,walk);
     sw_domain(0,SW_WIDTH);
     if (SW_RISE-eye+6 < 100) {
+        sw_cutaway(route);
         int left,right;
         sw_platform_bounds(route,&left,&right);
         if (left<right) {
@@ -993,7 +1005,6 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
         const sw_link *link=sw_links+i;
         const sw_endpoint *a=sw_ends+link->a, *b=sw_ends+link->b;
         if (link->treatment==SW_STAIRS) {
-            sw_stairwall(sw_lower(link),route);
             sw_stairs(a,b,route);
         }
         else if (link->treatment==SW_GRADE)

@@ -145,6 +145,134 @@
           "sha256": "7e587c99843af0e087832bf91676769637cd7b45cfca58ef20259e5de0272c93"
         }
       ]
+    },
+    {
+      "id": "cutaway_tile",
+      "version": 1,
+      "recipe": "cutaway_tile",
+      "bounds": [
+        0,
+        0,
+        64,
+        28
+      ],
+      "family": "cutaway",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "cutaway/concept.py",
+          "sha256": "676c1e6e0634b6c9bdf1fc10c375e868c16eded41d378cc2be3814787c5ed18a"
+        },
+        {
+          "path": "cutaway/kit-outline.svg",
+          "sha256": "5ce8f0f6cfe9349708108d1f1f11f034dd709b83b2386bc0376cb59077d8caf0"
+        },
+        {
+          "path": "cutaway/inspection.txt",
+          "sha256": "20be325e603d523fa5429b18936dac64cb31856447d3dcc8eb24bc9abb565a69"
+        },
+        {
+          "path": "cutaway/large-entry.png",
+          "sha256": "dabd87dd4c4449cc5e2f6f82e9fe655eb3a7ec6af5ea72fa6e93daf5f6229fe4"
+        },
+        {
+          "path": "cutaway/large-exit.png",
+          "sha256": "d6917f50d628a131acc4bd0eaa477e0d6e0e7a0ef8dc4f9367c994dce3da59a4"
+        },
+        {
+          "path": "cutaway/large-mid.png",
+          "sha256": "028eeb6601e8dbcb086035f7ac0c269a4763150e8d0d730cd7ead706602c08bd"
+        },
+        {
+          "path": "cutaway/normal-entry.png",
+          "sha256": "f3165162a6b99431914f8d8f4c19cadd4ed9118ccff9a922e4c9fab71fc90dc1"
+        },
+        {
+          "path": "cutaway/normal-exit.png",
+          "sha256": "b8f4e53200576ebc2ba6681b8120c7181ac3c9f430a1af3840a366658685f15a"
+        },
+        {
+          "path": "cutaway/normal-mid.png",
+          "sha256": "41fa2a05d819451a539b1ab42a278aadbc43184bd61aa37632750b19b71afbe7"
+        },
+        {
+          "path": "cutaway_tile.svg",
+          "sha256": "7698302444cc24590a8592bdbd48b7373b01e32d59b470f5b350dd899d51bc72"
+        },
+        {
+          "path": "cutaway_tile.cart.json",
+          "sha256": "a4632d8265e83bcf69926262040b0ff1091b07330843903e63c856cc19da908e"
+        },
+        {
+          "path": "cutaway_tile.recipe.json",
+          "sha256": "6b8392571ce86111972196be9cff603c5b3fb20fd79859115fbe860253bdeb3a"
+        }
+      ]
+    },
+    {
+      "id": "cutaway_post",
+      "version": 1,
+      "recipe": "cutaway_post",
+      "bounds": [
+        0,
+        0,
+        8,
+        15
+      ],
+      "family": "cutaway",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "cutaway/concept.py",
+          "sha256": "676c1e6e0634b6c9bdf1fc10c375e868c16eded41d378cc2be3814787c5ed18a"
+        },
+        {
+          "path": "cutaway/kit-outline.svg",
+          "sha256": "5ce8f0f6cfe9349708108d1f1f11f034dd709b83b2386bc0376cb59077d8caf0"
+        },
+        {
+          "path": "cutaway/inspection.txt",
+          "sha256": "20be325e603d523fa5429b18936dac64cb31856447d3dcc8eb24bc9abb565a69"
+        },
+        {
+          "path": "cutaway/large-entry.png",
+          "sha256": "dabd87dd4c4449cc5e2f6f82e9fe655eb3a7ec6af5ea72fa6e93daf5f6229fe4"
+        },
+        {
+          "path": "cutaway/large-exit.png",
+          "sha256": "d6917f50d628a131acc4bd0eaa477e0d6e0e7a0ef8dc4f9367c994dce3da59a4"
+        },
+        {
+          "path": "cutaway/large-mid.png",
+          "sha256": "028eeb6601e8dbcb086035f7ac0c269a4763150e8d0d730cd7ead706602c08bd"
+        },
+        {
+          "path": "cutaway/normal-entry.png",
+          "sha256": "f3165162a6b99431914f8d8f4c19cadd4ed9118ccff9a922e4c9fab71fc90dc1"
+        },
+        {
+          "path": "cutaway/normal-exit.png",
+          "sha256": "b8f4e53200576ebc2ba6681b8120c7181ac3c9f430a1af3840a366658685f15a"
+        },
+        {
+          "path": "cutaway/normal-mid.png",
+          "sha256": "41fa2a05d819451a539b1ab42a278aadbc43184bd61aa37632750b19b71afbe7"
+        },
+        {
+          "path": "cutaway_post.svg",
+          "sha256": "70cbd0c986fb0b2a89e16c18cfff7728a7816d92f2cca3f7c3449c457eb2c4d4"
+        },
+        {
+          "path": "cutaway_post.cart.json",
+          "sha256": "fb57b8aafa4c3c62205a416b1b012a1e04fa567683cb519c87aa00cf9b9cc87c"
+        },
+        {
+          "path": "cutaway_post.recipe.json",
+          "sha256": "1fce44e73e456c266b30b826d03bf19c3f79191311f06730adf54016c74c3172"
+        }
+      ]
     }
   ],
   "props": [
