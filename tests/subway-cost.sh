@@ -17,7 +17,7 @@ if [ "$comparison_mode" = --lighting ]; then
     lighting=-DSUBWAY_LIGHTING_COMPARE
 elif [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ] ||
      [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
-       [ "$comparison_mode" = --transitions ]; then
+       { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
     paint_gate=1
     base=4a9d49b8c2ac810ca08e9954942cf1a8a039ccf3
     lighting=-DSUBWAY_LIGHTING_COMPARE
@@ -26,13 +26,16 @@ elif [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront
         route_profile=-DSUBWAY_WATERFRONT_COMPARE
     fi
     if [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
-       [ "$comparison_mode" = --transitions ]; then
+       { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
         base=8ddba226c233d396673c34e1d5a95f4dda10ded0
         if [ "$comparison_mode" = --grounded ]; then
             base=dadbe81b55f023c6f7df7a4e7407a7d6d1a09f2e
         fi
-        if [ "$comparison_mode" = --transitions ]; then
+        if { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
             base=3ad4d2f3d5d5d3d1e09b8b9ddb5015acefffa15d
+        fi
+        if [ "$comparison_mode" = --cutaway ]; then
+            base=ff40cef67adb047bd2033abf5cc1f314ddc69662
         fi
         route_profile=-DSUBWAY_WATERFRONT_COMPARE
         parent_route_place=-DSUBWAY_ROUTE_PLACE
@@ -53,7 +56,7 @@ test "$(git -C "$parent" rev-parse HEAD)" = "$base"
 test -z "$(git -C "$parent" status --porcelain --untracked-files=no)"
 test -z "$(git status --porcelain --untracked-files=no)"
 if [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
-       [ "$comparison_mode" = --transitions ]; then
+       { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
     test -z "$(git -C "$parent" status --porcelain)"
     test -z "$(git status --porcelain)"
 fi

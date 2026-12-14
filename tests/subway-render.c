@@ -450,10 +450,69 @@ static void check_relocated_grade(void)
     puts("Relocated grade district dispatch, clip and cover in both directions PASS");
 }
 
+/* Independent screen projection and final RGB565 reads. Outboard masonry
+ * is exposed beyond the landing, while the stairs and platform may occlude
+ * the rear tiles elsewhere in the same span. */
+static int check_cutaway(void)
+{
+    const unsigned seeds[]={0x106,0x107};
+    const int offsets[]={-42,-25,-8,3,9,17};
+    unsigned samples=0, contacts=0, upper_contacts=0;
+    for (unsigned i=0; i<NELEM(sw_legs); i++) {
+        const sw_leg *leg=sw_legs+i;
+        const sw_link *link=sw_links+leg->link;
+        if (link->treatment!=SW_STAIRS) continue;
+        const sw_endpoint *lower=sw_lower(link);
+        const sw_endpoint *upper=sw_ends+(lower==sw_ends+link->a ? link->b : link->a);
+        unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
+        for (unsigned k=0; k<NELEM(seeds); k++)
+        for (int j=-1; j<=17; j++) {
+            unsigned phase=start+(end-start)*j/16;
+            sw_route route=sw_journey(phase);
+            int floor=lower->floor-route.eye;
+            int x=120+sw_world_x(lower)-route.x;
+            if (floor-72>=100 || route.eye==0) continue;
+            ui.force=1;
+            subway_frame(phase,seeds[k]);
+            for (unsigned r=0; r<NELEM(offsets); r++) {
+                int y=floor+offsets[r];
+                if (y<0 || y>=99) continue;
+                for (int col=0; col<240; col++) {
+                    uint16_t pixel=crossing_pixel(col,y);
+                    /* A themed background pixel is not structural ink.
+                     * Keep the HUD out of the witnesses via graph_y/h. */
+                    if (pixel==T_BG) {
+                        fprintf(stderr,"Cutaway gap link=%u layout=%u seed=%#x phase=%u y=%d col=%d\n",
+                                leg->link,!!(ui_prefs & PREF_LARGE),seeds[k],phase,y,col);
+                        return 1;
+                    }
+                    samples++;
+                }
+            }
+            int upper_floor=upper->floor-route.eye;
+            int upper_x=120+sw_world_x(upper)-route.x;
+            if (upper_floor>=15 && upper_floor<98) {
+                int land=upper_x-4*upper->facing;
+                assert(crossing_pixel(land,upper_floor)==0xfd82);
+                upper_contacts++;
+            }
+            if (floor<98) {
+                int land=x-4*lower->facing;
+                assert(crossing_pixel(land,floor)==0xfd82);
+                contacts++;
+            }
+        }
+    }
+    assert(samples && contacts && upper_contacts);
+    printf("Cutaway RGB565 %u coverage pixels, %u lower/%u upper contacts, large=%d height=%u\n",
+           samples,contacts,upper_contacts,!!(ui_prefs & PREF_LARGE),graph_h());
+    return 0;
+}
+
 static void check_landmark_masks(void)
 {
     sw_light_disabled=1;
-    unsigned bridges=0, walls=0;
+    unsigned bridges=0;
     for (unsigned i=2; i<NELEM(sw_legs); i++) {
         const sw_leg *leg=sw_legs+i;
         const sw_link *link=sw_links+leg->link;
@@ -472,30 +531,12 @@ static void check_landmark_masks(void)
                 assert(crossing_pixel(x,78)==0xfd82);
                 assert(crossing_pixel(x,92)==0x548f);
                 bridges++;
-            } else if (link->treatment==SW_STAIRS) {
-                const sw_endpoint *lower=a->floor>b->floor?a:b;
-                int floor=lower->floor-route.eye, x=120+sw_world_x(lower)-route.x;
-                if (floor>98) continue;
-                int edge=x+8*lower->facing;
-                int face=edge+46*lower->facing;
-                if (crossing_pixel(face,floor-28)!=0x3a8c)
-                    fprintf(stderr,"Wall face leg=%u/%u x=%d y=%d got=%04x\n",
-                            i,j,face,floor-28,crossing_pixel(face,floor-28));
-                assert(crossing_pixel(face,floor-28)==0x3a8c);
-                assert(crossing_pixel(face,floor-18)==0x1928);
-                assert(crossing_pixel(x-4*lower->facing,floor)==0xfd82);
-                assert(crossing_pixel(edge-13*lower->facing,floor-53)!=0x1928);
-                int beyond=edge+66*lower->facing;
-                assert(beyond>=0 && beyond<240);
-                assert(crossing_pixel(beyond,floor+1)==T_BG);
-                walls++;
             }
         }
     }
     sw_light_disabled=0;
-    assert(bridges==18 && walls>=8);
-    printf("RGB565 solid bridge sections=%u lower wall/landing contacts=%u height=%u\n",
-           bridges,walls,graph_h());
+    assert(bridges==18);
+    printf("RGB565 solid bridge sections=%u height=%u\n",bridges,graph_h());
 }
 
 static void check_rendered_contacts(void)
@@ -936,6 +977,7 @@ int main(int argc, char **argv)
             song.playing=1;
             check_relocated_grade();
             check_landmark_masks();
+            if (check_cutaway()) return 1;
         }
         return 0;
     }
@@ -1109,6 +1151,7 @@ int main(int argc, char **argv)
         check_relocated_grade();
         if (check_door_rasters(NULL,large,NULL)) return 1;
         check_landmark_masks();
+        if (check_cutaway()) return 1;
         check_rendered_contacts();
         check_rendered_upper_joints();
 #endif
