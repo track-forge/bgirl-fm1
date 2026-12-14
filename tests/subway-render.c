@@ -450,62 +450,110 @@ static void check_relocated_grade(void)
     puts("Relocated grade district dispatch, clip and cover in both directions PASS");
 }
 
-/* Independent screen projection and final RGB565 reads. Outboard masonry
- * is exposed beyond the landing, while the stairs and platform may occlude
- * the rear tiles elsewhere in the same span. */
+/* Full-resolution scene raster, without HUD and light wash. The platform
+ * foreground and stair aperture legitimately overpaint the rear wall;
+ * outside those domains every exposed column must carry architectural ink. */
+static int cutaway_pixel(int x, int y)
+{
+    return swap16(host_screen[(graph_y()+y)*240+x]);
+}
+
 static int check_cutaway(void)
 {
     const unsigned seeds[]={0x106,0x107};
-    const int offsets[]={-42,-25,-8,3,9,17};
-    unsigned samples=0, contacts=0, upper_contacts=0;
+    const struct { const char *name; int lo,hi; uint16_t ink,detail; } band[]={
+        {"tile", -72,-36,0xcdce,0x8c48},
+        {"lower tile", -35,-15,0x54f0,0x8c48},
+        {"mortar", -14,-1,0x3a8c,0},
+        {"slab", 0,3,0x548f,0},
+        {"foundation", 4,21,0x1928,0x3a8c},
+    };
+    int h=graph_h();
     for (unsigned i=0; i<NELEM(sw_legs); i++) {
         const sw_leg *leg=sw_legs+i;
         const sw_link *link=sw_links+leg->link;
         if (link->treatment!=SW_STAIRS) continue;
-        const sw_endpoint *lower=sw_lower(link);
-        const sw_endpoint *upper=sw_ends+(lower==sw_ends+link->a ? link->b : link->a);
+        const sw_endpoint *a=sw_ends+link->a, *b=sw_ends+link->b;
+        const sw_endpoint *lower=a->layer==SW_LOWER ? a : b;
         unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
-        for (unsigned k=0; k<NELEM(seeds); k++)
-        for (int j=-1; j<=17; j++) {
-            unsigned phase=start+(end-start)*j/16;
-            sw_route route=sw_journey(phase);
-            int floor=lower->floor-route.eye;
-            int x=120+sw_world_x(lower)-route.x;
-            if (floor-72>=100 || route.eye==0) continue;
-            ui.force=1;
-            subway_frame(phase,seeds[k]);
-            for (unsigned r=0; r<NELEM(offsets); r++) {
-                int y=floor+offsets[r];
-                if (y<0 || y>=99) continue;
-                for (int col=0; col<240; col++) {
-                    uint16_t pixel=crossing_pixel(col,y);
-                    /* A themed background pixel is not structural ink.
-                     * Keep the HUD out of the witnesses via graph_y/h. */
-                    if (pixel==T_BG) {
-                        fprintf(stderr,"Cutaway gap link=%u layout=%u seed=%#x phase=%u y=%d col=%d\n",
-                                leg->link,!!(ui_prefs & PREF_LARGE),seeds[k],phase,y,col);
-                        return 1;
+        for (unsigned k=0; k<NELEM(seeds); k++) {
+            unsigned coverage[NELEM(band)]={0}, joins[2]={0}, seams=0, treads=0, wells=0, motion=0, level=0;
+            int previous_x=-1,previous_y=-1;
+            subway_seed=seeds[k];
+            for (int j=-2; j<=34; j++) {
+                unsigned phase=start+(end-start)*j/32;
+                sw_route route=sw_journey(phase);
+                int floor=lower->floor-route.eye;
+                int ax=120+sw_world_x(a)-route.x, bx=120+sw_world_x(b)-route.x;
+                int ay=a->floor-route.eye, by=b->floor-route.eye;
+                int left,right;
+                sw_platform_bounds(route,&left,&right);
+                sw_scene(phase,h,route);
+                assert(!sw_geometry.dropped);
+                raster_fixture();
+                level+=route.eye==0;
+#define WITNESS(name,x,y,expected,detail) do { \
+    int px=(x), py=(y), got=cutaway_pixel(px,py); \
+    if (got!=(expected) && (!(detail) || got!=(detail))) { \
+        fprintf(stderr,"Cutaway %s link=%u large=%d seed=%#x phase=%u x=%d y=%d got=%04x expected=%04x\n", \
+                name,leg->link,!!(ui_prefs & PREF_LARGE),seeds[k],phase,px,py,got,(unsigned)(expected)); \
+        return 1; \
+    } \
+} while (0)
+                for (unsigned n=0; n<NELEM(band); n++) {
+                    int top=(floor+band[n].lo)*h/100, bottom=(floor+band[n].hi)*h/100;
+                    for (int y=top<0?0:top; y<h && y<=bottom; y++)
+                    for (int x=0; x<240; x++) {
+                        if ((x>=left && x<right) || (x>=ax-SW_LANDING && x<=bx+SW_LANDING))
+                            continue;
+                        WITNESS(band[n].name,x,y,band[n].ink,band[n].detail);
+                        coverage[n]+=cutaway_pixel(x,y)==band[n].ink;
+                        seams+=n==0 && cutaway_pixel(x,y)==0x8c48;
                     }
-                    samples++;
                 }
+                for (int side=0; side<2; side++) {
+                    int x=side?bx:ax, y=side?by:ay, out=side?1:-1;
+                    const char *name=(side ? b : a)==lower ? "lower join" : "upper join";
+                    int top=(y-15)*h/100, bottom=y*h/100;
+                    if (x+out*8<0 || x+out*8>=240 || x<0 || x>=240) continue;
+                    if (top>=0 && top<h)
+                        for (int d=0; d<=8; d++) WITNESS(name,x+out*d,top,0xbff6,0);
+                    for (int row=top+1; row<=bottom && row<h; row++)
+                        if (row>=0) WITNESS(name,x,row,0xbff6,0);
+                    if (bottom>=0 && bottom<h) WITNESS(name,x+out*4,bottom,0xfd82,0);
+                    joins[side]+=top>=0 && bottom<h;
+                }
+                for (int step=0; step<8; step++) {
+                    int x=ax+(bx-ax)*step/8+2;
+                    int p=ay+(by-ay)*step/8;
+                    int y=(p-5)*h/100, tread=p*h/100;
+                    if (x<0 || x>=240) continue;
+                    if (tread>=0 && tread<h) {
+                        WITNESS("tread",x,tread,0xfd82,0);
+                        treads++;
+                    }
+                    if (y>=0 && y<h) {
+                        WITNESS("open well",x,y,0x1928,0);
+                        wells++;
+                        if (step==4) {
+                            motion+=previous_x>=0 && previous_x!=x && previous_y!=y;
+                            previous_x=x; previous_y=y;
+                        }
+                    }
+                }
+#undef WITNESS
             }
-            int upper_floor=upper->floor-route.eye;
-            int upper_x=120+sw_world_x(upper)-route.x;
-            if (upper_floor>=15 && upper_floor<98) {
-                int land=upper_x-4*upper->facing;
-                assert(crossing_pixel(land,upper_floor)==0xfd82);
-                upper_contacts++;
+            for (unsigned n=0;n<NELEM(band);n++) assert(coverage[n]);
+            if (!seams) {
+                fprintf(stderr,"Cutaway tile joints missing link=%u seed=%#x\n",leg->link,seeds[k]);
+                return 1;
             }
-            if (floor<98) {
-                int land=x-4*lower->facing;
-                assert(crossing_pixel(land,floor)==0xfd82);
-                contacts++;
-            }
+            assert(joins[0] && joins[1] && treads && wells && motion && level);
+            printf("Cutaway link=%u seed=%#x large=%d bands=%u/%u/%u/%u/%u joins=%u/%u treads=%u wells=%u moving=%u level=%u height=%d\n",
+                   leg->link,seeds[k],!!(ui_prefs & PREF_LARGE),coverage[0],coverage[1],
+                   coverage[2],coverage[3],coverage[4],joins[0],joins[1],treads,wells,motion,level,h);
         }
     }
-    assert(samples && contacts && upper_contacts);
-    printf("Cutaway RGB565 %u coverage pixels, %u lower/%u upper contacts, large=%d height=%u\n",
-           samples,contacts,upper_contacts,!!(ui_prefs & PREF_LARGE),graph_h());
     return 0;
 }
 
