@@ -273,6 +273,94 @@
           "sha256": "1fce44e73e456c266b30b826d03bf19c3f79191311f06730adf54016c74c3172"
         }
       ]
+    },
+    {
+      "id": "warehouse_truss",
+      "version": 1,
+      "recipe": "warehouse_truss",
+      "bounds": [
+        0,
+        0,
+        64,
+        8
+      ],
+      "family": "cutaway",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/concept.py",
+          "sha256": "46c7258dee9265669577b2a52ca9a27584160d401a414990109bea7f49010a9d"
+        },
+        {
+          "path": "warehouse/kit-outline.svg",
+          "sha256": "201a4b7e120c1ae7263ba1706b1c9ec6ce0ad76e05216d06f443823c08696e9a"
+        },
+        {
+          "path": "warehouse/inspection.txt",
+          "sha256": "a22a46763b8286e156989d98afdf17c0dc38883a144f19aafd088e36c37ef545"
+        },
+        {
+          "path": "warehouse/storyboard.png",
+          "sha256": "bb02fbe11991837581c624f86feb130c7c00a5c40e656fd08b5477ca73b11c1d"
+        },
+        {
+          "path": "warehouse_truss.svg",
+          "sha256": "6295f35f529ecf104d545e3d8f519cc04daf8233d4914e2f2dce9ad53770ccd8"
+        },
+        {
+          "path": "warehouse_truss.cart.json",
+          "sha256": "e6c4ea5775a841fc87a9a56996f5bd146adeeecdd2ccaf47aac1f08e15ec3548"
+        },
+        {
+          "path": "warehouse_truss.recipe.json",
+          "sha256": "c37ee26e201e15989e3c31376fddd72f7a6319a40bfa87a5d5111ce6e3b9be86"
+        }
+      ]
+    },
+    {
+      "id": "warehouse_speaker",
+      "version": 1,
+      "recipe": "warehouse_speaker",
+      "bounds": [
+        0,
+        0,
+        23,
+        35
+      ],
+      "family": "cutaway",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/concept.py",
+          "sha256": "46c7258dee9265669577b2a52ca9a27584160d401a414990109bea7f49010a9d"
+        },
+        {
+          "path": "warehouse/kit-outline.svg",
+          "sha256": "201a4b7e120c1ae7263ba1706b1c9ec6ce0ad76e05216d06f443823c08696e9a"
+        },
+        {
+          "path": "warehouse/inspection.txt",
+          "sha256": "a22a46763b8286e156989d98afdf17c0dc38883a144f19aafd088e36c37ef545"
+        },
+        {
+          "path": "warehouse/storyboard.png",
+          "sha256": "bb02fbe11991837581c624f86feb130c7c00a5c40e656fd08b5477ca73b11c1d"
+        },
+        {
+          "path": "warehouse_speaker.svg",
+          "sha256": "deeee2293c39d96f417deb1ec60882936ad12de8ac156188a910c9d270521fd5"
+        },
+        {
+          "path": "warehouse_speaker.cart.json",
+          "sha256": "4cc32693d20ee4d4bb7146cc9a8611b6dcd3fe819607174e1c0bc36e89810307"
+        },
+        {
+          "path": "warehouse_speaker.recipe.json",
+          "sha256": "04121da0e11169e4762065e82dcc575957b49d1483ee536bd01beb48bf462401"
+        }
+      ]
     }
   ],
   "props": [

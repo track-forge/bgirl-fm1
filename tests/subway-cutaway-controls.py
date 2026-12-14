@@ -45,7 +45,20 @@ fixtures = {
                     "sw_fill(left,(p<q?p:q)-16,right-1,(p>q?p:q)+2,SW_TILE);", "open well"),
 }
 
-for name, mutation in fixtures.items():
+door_fixtures = {
+    "frozen-warehouse": (
+        "int world=route.x;\n    if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;\n    sw_geometry.left=left;",
+        "int world=32;\n    sw_geometry.left=left;", "Warehouse duration/motion raster failure"),
+    "short-warehouse": (
+        "sw_fill(left,0,right-1,100,SW_ROOM_WALL);",
+        "sw_fill(left,0,right-1,100,world>200?SW_SHADOW:SW_ROOM_WALL);",
+        "Warehouse duration/motion raster failure"),
+    "detached-exit": (
+        "sw_line(left-p.trim,SW_FLOOR,right+p.trim,SW_FLOOR,SW_RAIL);",
+        "if (!p.exit) sw_line(left-p.trim,SW_FLOOR,right+p.trim,SW_FLOOR,SW_RAIL);",
+        "Warehouse portal sill raster failure portal=1"),
+}
+for name, mutation in {**fixtures, **door_fixtures}.items():
     fixture = out / "fixture.i"
     exe = out / "render"
     if mutation:
@@ -56,11 +69,14 @@ for name, mutation in fixtures.items():
     else:
         fixture.write_text(baseline)
     subprocess.run([cc, *flags, str(fixture), "-lm", "-o", str(exe)], check=True)
+    env = ({"BGIRL_NATIVE_DOOR_ORACLE": "path"} if name in door_fixtures else
+           {"BGIRL_NATIVE_MASK_ORACLE": "1"})
     result = subprocess.run([str(exe), str(out)], text=True, capture_output=True,
-                            env={**os.environ, "BGIRL_NATIVE_MASK_ORACLE": "1"})
+                            env={**os.environ, **env})
     (out / f"{name}.log").write_text(result.stdout + result.stderr)
     if mutation:
-        if result.returncode != 1 or f"Cutaway {witness} " not in result.stderr:
+        message = witness if name in door_fixtures else f"Cutaway {witness} "
+        if result.returncode != 1 or message not in result.stderr:
             raise RuntimeError(f"{name}: expected {witness}; see {out / (name + '.log')}")
         print(f"{name}: rejected by {witness}", flush=True)
     else:

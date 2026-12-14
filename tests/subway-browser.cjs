@@ -9,9 +9,14 @@ const matched = process.env.BGIRL_SUBWAY_MATCHED === '1';
 const sparse = process.env.BGIRL_SUBWAY_SPARSE === '1';
 const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
 // Quarter-bar authored leg schedule (docs/ui/SUBWAY_ART_RUNBOOK.md).
-const legs = [[.25,.75,'door-in'],[1.25,1.75,'door-out'],[2,4,'stairs-down'],
+const warehouse = process.env.BGIRL_SUBWAY_PARENT !== '1';
+const routeBars = warehouse ? 48 : 32;
+const captureBars = warehouse ? 65.2 : 32.6;
+const legacyLegs = [[.25,.75,'door-in'],[1.25,1.75,'door-out'],[2,4,'stairs-down'],
   [12,14,'stairs-up'],[14.5,15.5,'over-to-street'],[16.5,17.5,'over-to-waterfront'],
   [18,20,'waterfront-down'],[28,30,'street-up']];
+const legs = warehouse ? [[.25,1.25,'door-in'],[15.25,16.75,'door-out'],
+  ...legacyLegs.slice(2).map(([lo,hi,name])=>[lo+16,hi+16,name])] : legacyLegs;
 const url = process.env.BGIRL_URL || 'http://127.0.0.1:8767/play/';
 const distribution = samples => {
   const a = [...samples].sort((x,y) => x-y);
@@ -170,26 +175,32 @@ const distribution = samples => {
         const started = await info();
         assert.equal(started[6],1);
         const [,y,h] = started.slice(27);
-        const milestones = [[0,'street'],[2.5,'descending'],[3.5,'descent-landing'],
+        let milestones = [[0,'street'],[2.5,'descending'],[3.5,'descent-landing'],
           [4.5,'platform'],[5,'train-a'],[5.5,'train-b'],[7,'train-c'],
           [12.15,'waterfront-up-approach'],[13,'waterfront-up-mid'],[13.55,'waterfront-up-exit'],
           [14.3,'waterfront-a'],[15.2,'waterfront-b'],[16.4,'waterfront-c'],[17.45,'waterfront-d'],
           [18.15,'waterfront-down-approach'],[19,'waterfront-down-mid'],[19.55,'waterfront-down-exit'],
           [20.3,'platform-return'],[28.15,'street-up-approach'],[29,'street-up-mid'],
           [29.55,'street-up-exit'],[30.3,'street-return'],[31.75,'before-seam'],[32.2,'after-seam']];
+        if (warehouse) milestones = [[0,'street'],[.65,'live-entry'],[4,'warehouse'],
+          [12,'warehouse-far'],[16,'live-exit'],
+          ...milestones.slice(1).map(([t,name])=>[t+16,name]),[64,'publish-wrap']];
         await page.evaluate(() => { window.paintTimes = []; window.audioLoad = []; });
-        const deadline = Date.now()+95000;
+        const deadline = Date.now()+170000;
         const moving = new Set(), captures = new Set();
         const authored = started.length >= 33;
         const crossed = new Set();
         const series = [];
         const firstTime = Date.now();
-        let end = started;
+        let end = started, wraps = 0, lastPhase = 0;
         while (Date.now()<deadline) {
           end = await info();
           assert.equal(end[6],1);
           {
-            const phase = (end[26]&0x3fffff)/65536;
+            const raw = (end[26]&0x3fffff)/65536;
+            if (raw+32<lastPhase) wraps++;
+            lastPhase=raw;
+            const phase=raw+64*wraps;
             const route = authored ? end[30]/131072 : undefined;
             const leg = authored ? legs.find(([a,b]) => route>=a && route<b) : undefined;
             if (leg) crossed.add(leg[2]);
@@ -206,7 +217,7 @@ const distribution = samples => {
               }
             }
             moving.add(await graph(y,h));
-            if (phase>=32.6) break;
+            if (phase>=captureBars) break;
           }
           await page.waitForTimeout(110);
         }
@@ -228,8 +239,16 @@ const distribution = samples => {
           }
           assert.ok(frames.length>200 && frames.every(f=>f.rate===1 && f.bpm===frames[0].bpm),
             `Expected instrumented AudioWorklet at K1 rate 1: ${frames.length} frames; rates=${[...new Set(frames.map(f=>f.rate))]}`);
+          let turn=0, last=0;
+          for (const frame of frames) {
+            if (frame.phase+32<last) turn++;
+            last=frame.phase;
+            frame.musicBar=last+64*turn;
+          }
           const missed = frames.slice(1).reduce((n,f,i)=>n+Math.max(0,f.paint-frames[i].paint-1),0);
-          fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({seed,width:240,height:h,missed,frames}));
+          fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({version:2,seed,width:240,height:h,layout:large?'large':'normal',
+            routeBars,missed,frames,windows:warehouse?{'entry':[0,1.4],'hold':[1.4,15],
+              'exit':[15,17.2],'visual-seam':[47.6,48.4],'publish-wrap':[63.6,64.4]}:undefined}));
         }
         const times = await page.evaluate(() => window.paintTimes);
         const intervals = times.slice(1).map((t,i)=>t-times[i]);
@@ -256,7 +275,7 @@ const distribution = samples => {
           await page.screenshot({path:`${out}/${name}-panel.png`,fullPage:true});
         }
         if (viewport && started.length >= 33) {
-          if (matched) {
+          if (matched && !warehouse) {
             const door = await info();
             assert.ok(door[30]/131072 > .5 && door[30]/131072 < 1.25);
             const edges = {hold:door};
@@ -281,14 +300,15 @@ const distribution = samples => {
           const events = [];
           await turn('KNOB 1',1); // slow before the probe, making the leg window longer
           await tap('PLAY / STOP');
-          const untilLeg = Date.now()+15000;
+          const down = warehouse ? 18 : 2;
+          const untilLeg = Date.now()+16000;
           let approach;
           do {
             approach = await info();
-            if (approach[30]/131072 >= 2.12 && approach[30]/131072 < 2.65) break;
+            if (approach[30]/131072 >= down+.12 && approach[30]/131072 < down+.65) break;
             await page.waitForTimeout(35);
           } while (Date.now()<untilLeg);
-          assert.ok(approach[30]/131072 >= 2.12 && approach[30]/131072 < 2.65);
+          assert.ok(approach[30]/131072 >= down+.12 && approach[30]/131072 < down+.65);
           const event = async label => {
             const a = await info();
             events.push({label,running:a[6],phase:a[26]&0x3fffff,route:a[30]/131072,rate:a[31],bpm:a[32]});
@@ -299,7 +319,7 @@ const distribution = samples => {
           await tap('PLAY / STOP');
           const stoppedInFlight = await event('crossing-stop');
           assert.equal(stoppedInFlight[6],0);
-          assert.ok(stoppedInFlight[30]/131072 < 4);
+          assert.ok(stoppedInFlight[30]/131072 < down+2);
           await turn('KNOB 1',-2);
           const fast = await event('crossing-fast-stopped');
           assert.equal(fast[30],stoppedInFlight[30]);
@@ -308,7 +328,7 @@ const distribution = samples => {
           await tap('PLAY / STOP',30);
           const resumed = await event('crossing-resume');
           assert.equal(resumed[6],1);
-          assert.ok(resumed[30]>fast[30] && resumed[30]/131072<4);
+          assert.ok(resumed[30]>fast[30] && resumed[30]/131072<down+2);
           await turn('KNOB 1',2);
           const slow = await event('crossing-slow-playing');
           assert.equal(slow[31],2);

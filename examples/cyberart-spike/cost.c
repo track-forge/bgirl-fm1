@@ -98,7 +98,10 @@ int main(int argc, char **argv)
 #ifdef SUBWAY_LIGHTING_COMPARE
     uint64_t transition_max = 0;
     unsigned busy = 0, transitions = 0, heard = 0;
-#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+#ifdef SUBWAY_WAREHOUSE_COMPARE
+    uint32_t retained=0, prev_word=BG_SNAPSHOT_LOAD(&subway_state);
+#endif
+#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE) && !defined(SUBWAY_WAREHOUSE_COMPARE)
     uint32_t route_coverage = 0;
 #endif
     assert(NTRK == 6);
@@ -126,6 +129,22 @@ int main(int argc, char **argv)
             uint32_t paints_before = subway_graph.paints;
             uint32_t blits_before = blits;
 #endif
+#ifdef SUBWAY_WAREHOUSE_COMPARE
+            /* Feed corresponding route coordinates while preserving the
+             * published music word, actual UI gestures and the PCM path. */
+            uint32_t word=BG_SNAPSHOT_LOAD(&subway_state);
+            retained=(retained+(((word-prev_word)&SUB_PHASE_MASK)<<subway_ui.rate))%(64u*SW_BAR);
+            prev_word=word;
+            int comparable=!mode || (retained>=4*SW_BAR && retained<63*SW_BAR);
+            if (mode) {
+                subway_ui.active=subway_ui.initialized=1;
+                subway_ui.last_word=word;
+                subway_ui.distance=retained;
+#ifndef SUBWAY_WAREHOUSE_PARENT
+                subway_ui.distance+=32*SW_BAR;
+#endif
+            }
+#endif
             uint64_t start = nanos();
             web_frame();
 #ifdef BGIRL_PAINT_NEGATIVE_CONTROL
@@ -141,11 +160,15 @@ int main(int argc, char **argv)
             if (mode ? subway_graph.paints != paints_before : blits != blits_before) {
                 busy++;
                 /* Discard the first eight busy paints in both revisions. */
-                if (busy > 8) {
+                if (busy > 8
+#ifdef SUBWAY_WAREHOUSE_COMPARE
+                    && comparable
+#endif
+                ) {
                     assert(scene_count < SCENE_CAP);
                     scene_times[scene_count++] = duration;
                     sw_route route = sw_journey(subway_ui.distance >> 1);
-                    #if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+                    #if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE) && !defined(SUBWAY_WAREHOUSE_COMPARE)
                     if (mode) route_coverage |= 1u << ((subway_ui.distance >> 1) / SW_BAR);
 #endif
 #ifdef SUBWAY_ROUTE_PLACE
@@ -212,7 +235,7 @@ int main(int argc, char **argv)
            );
 #ifdef SUBWAY_LIGHTING_COMPARE
     assert(heard == (1u << NTRK)-1 && scene_count > 30 && (!mode || transitions));
-#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE)
+#if defined(SUBWAY_WATERFRONT_COMPARE) && defined(SUBWAY_ROUTE_PLACE) && !defined(SUBWAY_WAREHOUSE_COMPARE)
     if (mode) {
         printf("route bars visited=%08x\n",route_coverage);
         assert(route_coverage == UINT32_MAX);
@@ -231,4 +254,24 @@ int main(int argc, char **argv)
 #else
     distribution("incremental scene paint", scene_times, scene_count);
 #endif
+#if defined(SUBWAY_WAREHOUSE_COMPARE) && !defined(SUBWAY_WAREHOUSE_PARENT)
+    if (mode && !gestures) {
+        const unsigned starts[]={0,5,61,0}, ends[]={5,61,69,192};
+        const char *const names[]={"warehouse entry","warehouse hold","warehouse exit","warehouse full cycle"};
+        for (unsigned j=0;j<4;j++) {
+            scene_count=0;
+            for (uint32_t phase=starts[j]*(SW_BAR/4);phase<ends[j]*(SW_BAR/4);phase+=SW_BAR/32) {
+                BG_SNAPSHOT_STORE(&subway_state,SUB_RUNNING|phase|((phase&SW_BAR)?SUB_DROP:0));
+                subway_ui.initialized=0;
+                ui.force=1;
+                uint64_t start=nanos();
+                draw_subway();
+                assert(!sw_geometry.dropped && !sw_lighting.overflow);
+                scene_times[scene_count++]=nanos()-start;
+            }
+            distribution(names[j],scene_times,scene_count);
+        }
+    }
+#endif
+
 }

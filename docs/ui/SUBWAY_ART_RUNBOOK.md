@@ -517,3 +517,25 @@ tests/subway-cost.sh PARENT NEGATIVE_OUT --transitions --paint-negative-control
 Keep the two local build trees and output paths separate. The frozen
 qualification logs and original LCD sequences are indexed in the
 Powderline handoff. Technical checks do not grant art or device signoff.
+
+## Warehouse insertion (#127)
+
+The visual itinerary is 48 bars; music publication and transport are unchanged.
+At default K1 the entry link is 0.25–1.25, the geographic hold 1.25–15.25,
+and the east exit link 15.25–16.75. The retained descent/ascent/grade legs
+start at 18, 28, 30.5, 32.5, 34 and 44. Portal centers are at physical
+columns 24 and 552 with the same sill height. The hold traverses columns
+56–520. East of the warehouse, subtract 512 columns before calling the
+existing district, cutaway and parallax builders; the 16-bar route
+translation is two train cycles. Within the warehouse, the same world
+props are visible through either opening and in the full scene. The built-in
+wash responds to the existing beat and DROP snapshot without affecting audio.
+
+The [offline kit](../../assets/subway/warehouse/) contains the concept source,
+inspection, hashes and LCD storyboard. Only the truss and speaker rings
+go through SVG/CART; walls, floor, fixtures and gear bodies remain native fills.
+Compare against exact PR #128 with `tests/subway-cost.sh PARENT OUT --warehouse`
+and separately add `--paint-negative-control` for the expected paint-gate failure.
+The busy paint gate uses aligned retained workloads; warehouse entry, hold,
+exit and full-cycle timing are reported separately. These are host timings,
+not physical-device fit or deadlines.

@@ -1,0 +1,12 @@
+Pre-runtime LCD concept inspection: all 16 panels reviewed at 240x100.
+The paired driver rings separate the tall speakers from the waist-high
+two-deck table; truss diagonal, pendant and beam are distinct in both
+exposures. Seed shifts gear without changing the structural vocabulary.
+The narrow entrance shows just a sliver of a stack; the larger mixed
+opening is needed before full reveal. Keep continuous floor contact.
+Do not trace the solid wall, floor, beam fills or mat; retain only
+truss chords and speaker rings and reuse existing poster vocabulary.
+The storyboard is a design sketch, not runtime continuity evidence.
+46c7258dee9265669577b2a52ca9a27584160d401a414990109bea7f49010a9d  assets/subway/warehouse/concept.py
+201a4b7e120c1ae7263ba1706b1c9ec6ce0ad76e05216d06f443823c08696e9a  assets/subway/warehouse/kit-outline.svg
+bb02fbe11991837581c624f86feb130c7c00a5c40e656fd08b5477ca73b11c1d  .powderline/concept/storyboard.png
