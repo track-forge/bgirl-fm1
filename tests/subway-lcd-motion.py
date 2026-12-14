@@ -51,7 +51,14 @@ else:
         def rgb565(image,x,y):
             r,g,b=image.getpixel((x,y))
             return (r>>3)<<11|(g>>2)<<5|b>>3
+        def mix(c, tint, alpha):
+            return sum((((c >> shift & mask)*(15-alpha) +
+                         (tint >> shift & mask)*alpha + 7)//15) << shift
+                       for shift,mask in ((11,31),(5,63),(0,31)))
+        beam_colors={mix(0x29a9,tint,alpha)
+                     for tint in (0x47fe,0xf81f) for alpha in range(1,5)}
         interior=[]
+        wall_beams=[]
         height=receipt['height']
         for row in frames:
             with Image.open(root / row['frame']) as source:
@@ -60,17 +67,24 @@ else:
                            for x in (0,239)) and rgb565(image,120,88*height//100)==0x8b78)
                 detail=image.crop((0,52*height//100,240,52*height//100+1))
                 interior.append((solid,detail.tobytes()))
+                wall_beams.append(sum(rgb565(image,x,38*height//100) in beam_colors
+                                      for x in range(240)))
         start=next(i for i,(solid,_) in enumerate(interior) if solid)
         end=next(i for i in range(start,len(interior)) if not interior[i][0])-1
         bars=frames[end]['musicBar']-frames[start]['musicBar']
         seconds=(frames[end]['ms']-frames[start]['ms'])/1000
         moving=sum(interior[i][1]!=interior[i-1][1] for i in range(start+1,end+1))
         assert 8<=bars<=16 and 15<=seconds<=30 and moving>(end-start)//3,(bars,seconds,moving)
+        if receipt.get('version',0)>=3:
+            lit=min(wall_beams[start:end+1])
+            assert height==220 and lit>=12, ('Warehouse LCD wall beam',height,lit)
+            print(f'Warehouse LCD wall beam: at least {lit} lit wall pixels per interior paint')
         print(f"Warehouse LCD {bars:.3f} music bars / {seconds:.3f} s / {moving} changed prop rows")
         for name,(lo,hi) in receipt['windows'].items():
             rows=[r for r in frames if lo<=r['musicBar']<=hi]
             assert len(rows)>2
             missed=sum(max(0,b['paint']-a['paint']-1) for a,b in zip(rows,rows[1:]))
+            assert all(b['paint']==a['paint']+1 for a,b in zip(rows,rows[1:])), (name, missed)
             print(f'{name}: {len(rows)} frames, {missed} missed paints')
             record(name,rows,receipt['width'],height)
         raise SystemExit

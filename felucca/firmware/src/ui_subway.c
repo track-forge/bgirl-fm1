@@ -845,14 +845,17 @@ static void sw_warehouse(sw_route route, uint32_t phase, int left, int right)
     /* Fixtures are at 128-column pitch: at most three wash footprints
      * intersect a viewport. Record the wash before foreground gear. */
     sw_lighting.before[2]=sw_geometry.count;
+    /* At LCD height 220 the nominal cone is 86 rows. Keep its origin
+     * attached to the lamp but fit the adapter's supported footprint. */
+    int beam_top=sw_screen_y(31);
+    int beam_height=clamp(sw_screen_y(70)-beam_top,1,CA_FM1_LIGHT_H);
     for (int cell=-1; cell<=5; cell++) {
         int base=SW_WIDTH/2-world+128*cell, lamp=base+57;
         if (base+128<left || base>=right) continue;
         sw_geometry.cells++;
         int sway=(int)((phase>>10)&31u);
         if ((phase>>15)&1u) sway=31-sway;
-        sw_receive_light(2,lamp+sway/2-8,sw_screen_y(31),64,
-                         sw_screen_y(70)-sw_screen_y(31),
+        sw_receive_light(2,lamp+sway/2-8,beam_top,64,beam_height,
                          drop?0xf81f:0x47fe,2+beat+2*drop);
     }
     for (int cell=-1; cell<=5; cell++) {
@@ -1141,7 +1144,7 @@ static inline void sw_light_span(int from, int to, uint16_t *row, uint32_t tint,
 static void sw_light_band(unsigned layer, uint32_t palette)
 {
 #ifdef BGIRL_SUBWAY_LIGHT_TEST
-    if (sw_light_disabled) return;
+    if (sw_light_disabled==1 || (sw_light_disabled==2 && layer!=2)) return;
 #endif
     for (unsigned i = 0; i < sw_lighting.count[layer]; i++) {
         const ca_fm1_light *light = &sw_lighting.light[layer][i];

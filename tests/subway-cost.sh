@@ -87,6 +87,12 @@ for variant in parent candidate; do
             "$candidate/examples/cyberart-spike/cost.c" -lm -o "$out/$variant"
     )
 done
+if [ "$comparison_mode" = --warehouse ]; then
+    "$out/parent" --retained-grid > "$out/parent.route"
+    "$out/candidate" --retained-grid > "$out/candidate.route"
+    cmp "$out/parent.route" "$out/candidate.route"
+    cat "$out/candidate.route"
+fi
 grep -hE "draw_subway|sw_scene|sw_warehouse" "$out"/*.su || :
 rounds=1
 if [ -n "$lighting" ]; then rounds=5; fi

@@ -536,6 +536,10 @@ inspection, hashes and LCD storyboard. Only the truss and speaker rings
 go through SVG/CART; walls, floor, fixtures and gear bodies remain native fills.
 Compare against exact PR #128 with `tests/subway-cost.sh PARENT OUT --warehouse`
 and separately add `--paint-negative-control` for the expected paint-gate failure.
-The busy paint gate uses aligned retained workloads; warehouse entry, hold,
-exit and full-cycle timing are reported separately. These are host timings,
+The busy paint gate pairs parent visual bars [2,30) with candidate [18,46):
+same eye, world camera position (minus the 512-column insertion), travel direction
+and local train phase. Both sides omit the tail beginning at parent bar 30 /
+candidate bar 46, where the new west approach stops matching street-only
+paints. Candidate bars [46,48) are measured independently, as are warehouse
+entry, hold, exit and the full visual cycle. These are host timings,
 not physical-device fit or deadlines.

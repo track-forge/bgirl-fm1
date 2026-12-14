@@ -344,9 +344,83 @@ static int check_door_wrap(const char *out, uint32_t seed, int large)
     return 0;
 }
 
+/* Keep world position and sway identical while changing the published
+ * beat/DROP word. Witness actual wall pixels, never lamp or HUD ink. */
+static void warehouse_light_row(uint32_t phase, uint32_t word, int y, int off,
+                                uint16_t pixels[SW_WIDTH])
+{
+    subway_ui.active=subway_ui.initialized=1;
+    subway_ui.distance=2*phase;
+    subway_ui.last_word=word;
+    BG_SNAPSHOT_STORE(&subway_state,word);
+    ui.force=1;
+    /* Isolate layer 2 from unrelated street/platform wash. */
+    sw_light_disabled=off ? 1 : 2;
+    draw_subway();
+    sw_light_disabled=0;
+    check_light_work();
+    for (int x=0;x<SW_WIDTH;x++) pixels[x]=crossing_pixel(x,y);
+}
+
+static int check_warehouse_lights(int large)
+{
+    const uint32_t idle=SUB_RUNNING|8192u, beat=SUB_RUNNING;
+    uint16_t base[SW_WIDTH], low[SW_WIDTH], pulse[SW_WIDTH], drop[SW_WIDTH];
+    assert(graph_h()==220);
+    int failed=0;
+    for (unsigned seed=0x106;seed<=0x107;seed++) {
+        subway_seed=seed;
+        uint32_t phase=8*SW_BAR+8192;
+        warehouse_light_row(phase,idle,38,1,base);
+        warehouse_light_row(phase,idle,38,0,low);
+        warehouse_light_row(phase,beat,38,0,pulse);
+        warehouse_light_row(phase,beat|SUB_DROP,38,0,drop);
+        int lit=0, boosted=0, pink=0;
+        for (int x=0;x<SW_WIDTH;x++) if (base[x]==0x29a9) {
+            lit+=low[x]!=base[x];
+            boosted+=low[x]!=base[x] && (pulse[x]&31)>(low[x]&31);
+            pink+=low[x]!=base[x] && (drop[x]>>11)>(pulse[x]>>11) &&
+                  (drop[x]&0x7e0)<(pulse[x]&0x7e0);
+        }
+        if (lit<12 || boosted<6 || pink<6) {
+            fprintf(stderr,"Warehouse wall beam raster failure layout=%d seed=%x lit=%d beat=%d DROP=%d\n",
+                    large,seed,lit,boosted,pink);
+            failed=1;
+        }
+        const unsigned start[]={47*SW_BAR,61*SW_BAR/4}, end[]={SW_LOOP,17*SW_BAR};
+        for (unsigned door=0;door<NELEM(start);door++) {
+            int exposed=0, masked=0, leak=0;
+            for (phase=start[door];phase<end[door];phase+=SW_BAR/32) {
+                for (int y=36;y<=51;y+=3) {
+                    warehouse_light_row(phase,beat|SUB_DROP,y,1,base);
+                    warehouse_light_row(phase,beat|SUB_DROP,y,0,drop);
+                    for (int x=0;x<SW_WIDTH;x++) {
+                        if (base[x]==0x29a9 && drop[x]!=base[x]) exposed++;
+                        if (base[x]==0x1928) {
+                            masked++;
+                            leak+=drop[x]!=base[x];
+                        }
+                    }
+                }
+            }
+            if (!exposed || !masked || leak) {
+                fprintf(stderr,"Warehouse portal beam occlusion failure layout=%d seed=%x portal=%u open=%d masked=%d leak=%d\n",
+                        large,seed,door,exposed,masked,leak);
+                failed=1;
+            }
+            printf("Warehouse RGB565 portal layout=%d seed=%x portal=%u open=%d masked=%d leak=%d\n",
+                   large,seed,door,exposed,masked,leak);
+        }
+        printf("Warehouse RGB565 wall layout=%d seed=%x light=%d beat=%d DROP=%d\n",
+               large,seed,lit,boosted,pink);
+    }
+    return failed;
+}
+
 static int check_door_rasters(const char *out, int large, const char *only)
 {
     int failed=0;
+    if (!only || !strcmp(only,"lights")) failed|=check_warehouse_lights(large);
     sw_light_disabled=1;
     for (uint32_t seed=0x106; seed<=0x107; seed++) {
         if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);

@@ -57,8 +57,33 @@ static void distribution(const char *label, uint64_t *samples, uint32_t count)
            (unsigned long long)samples[count * 99 / 100], (unsigned long long)samples[count - 1]);
 }
 
+#ifdef SUBWAY_WAREHOUSE_COMPARE
+enum { RETAINED_FIRST=2, RETAINED_END=30 };
+static void warehouse_cohort(void)
+{
+    uint32_t checksum=2166136261u;
+    for (uint32_t phase=RETAINED_FIRST*SW_BAR;phase<RETAINED_END*SW_BAR;phase+=512) {
+#ifdef SUBWAY_WAREHOUSE_PARENT
+        sw_route r=sw_journey(phase);
+        int x=r.x;
+#else
+        sw_route r=sw_journey(phase+16*SW_BAR);
+        int x=r.x-SW_INSERT;
+#endif
+        int sample[]={x,r.eye,r.place,r.target};
+        for (unsigned i=0;i<NELEM(sample);i++)
+            checksum=(checksum^(uint32_t)sample[i])*16777619u;
+    }
+    printf("retained route grid: %08x\n",checksum);
+}
+#endif
+
 int main(int argc, char **argv)
 {
+#ifdef SUBWAY_WAREHOUSE_COMPARE
+    warehouse_cohort();
+    if (argc == 2 && !strcmp(argv[1],"--retained-grid")) return 0;
+#endif
     assert(argc == 4);
     int mode = atoi(argv[1]), large = atoi(argv[2]);
     assert(mode >= 0 && mode <= 2 && (large == 0 || large == 1));
@@ -135,7 +160,11 @@ int main(int argc, char **argv)
             uint32_t word=BG_SNAPSHOT_LOAD(&subway_state);
             retained=(retained+(((word-prev_word)&SUB_PHASE_MASK)<<subway_ui.rate))%(64u*SW_BAR);
             prev_word=word;
-            int comparable=!mode || (retained>=4*SW_BAR && retained<63*SW_BAR);
+            /* Same half-open retained street/platform/waterfront interval:
+             * parent [2,30), candidate [18,46). At candidate bar 46
+             * the street starts revealing the west warehouse opening. */
+            int comparable=!mode || (retained>=2*RETAINED_FIRST*SW_BAR &&
+                                     retained<2*RETAINED_END*SW_BAR);
             if (mode) {
                 subway_ui.active=subway_ui.initialized=1;
                 subway_ui.last_word=word;
@@ -256,9 +285,9 @@ int main(int argc, char **argv)
 #endif
 #if defined(SUBWAY_WAREHOUSE_COMPARE) && !defined(SUBWAY_WAREHOUSE_PARENT)
     if (mode && !gestures) {
-        const unsigned starts[]={0,5,61,0}, ends[]={5,61,69,192};
-        const char *const names[]={"warehouse entry","warehouse hold","warehouse exit","warehouse full cycle"};
-        for (unsigned j=0;j<4;j++) {
+        const unsigned starts[]={184,0,5,61,0}, ends[]={192,5,61,69,192};
+        const char *const names[]={"warehouse west approach","warehouse entry","warehouse hold","warehouse exit","warehouse full cycle"};
+        for (unsigned j=0;j<NELEM(starts);j++) {
             scene_count=0;
             for (uint32_t phase=starts[j]*(SW_BAR/4);phase<ends[j]*(SW_BAR/4);phase+=SW_BAR/32) {
                 BG_SNAPSHOT_STORE(&subway_state,SUB_RUNNING|phase|((phase&SW_BAR)?SUB_DROP:0));

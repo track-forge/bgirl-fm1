@@ -246,7 +246,7 @@ const distribution = samples => {
             frame.musicBar=last+64*turn;
           }
           const missed = frames.slice(1).reduce((n,f,i)=>n+Math.max(0,f.paint-frames[i].paint-1),0);
-          fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({version:2,seed,width:240,height:h,layout:large?'large':'normal',
+          fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({version:warehouse?3:2,seed,width:240,height:h,layout:large?'large':'normal',
             routeBars,missed,frames,windows:warehouse?{'entry':[0,1.4],'hold':[1.4,15],
               'exit':[15,17.2],'visual-seam':[47.6,48.4],'publish-wrap':[63.6,64.4]}:undefined}));
         }
