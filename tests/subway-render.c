@@ -31,12 +31,12 @@ static void check_attachments(int h)
     unsigned posters = 0, piers = 0, motion = 0;
     observe_geometry = 1;
     subway_seed = 0x106;
-    const unsigned bars[] = {0,5,14,18,31,32};
+    const unsigned bars[] = {20,21,30,34,46,47};
     for (unsigned k = 0; k < NELEM(bars); k++) {
         observed_rect previous = {0};
         int has_previous = 0;
         for (unsigned t = 0; t < 8; t++) {
-            uint32_t phase = (bars[k]*SW_BAR+t*4097) & (SW_LOOP-1);
+            uint32_t phase = (bars[k]*SW_BAR+t*4097) % SW_LOOP;
             observations = 0;
             sw_scene(phase,h,sw_journey(phase));
             for (unsigned i = 0; i < observations; i++) {
@@ -83,7 +83,7 @@ static void check_attachments(int h)
             observations=0;
             sw_route route=sw_journey(phase);
             sw_scene(phase,h,route);
-            int x=sw_relative(sw_world_x(sw_ends+link->a),route);
+            int x=sw_relative(sw_world_x(sw_ends+link->a),(sw_route){.x=route.x-SW_INSERT});
             observed_rect l = witness(0,SW_OBS_LANDING,x);
             observed_rect first = witness(0,SW_OBS_TREAD,x);
             observed_rect last = first;
@@ -193,7 +193,7 @@ static void check_rendered_upper_joints(void)
     /* Include the visible end of the ascent and several level waterfront
      * bays. Locate piers with witnesses, but test the composited LCD. */
     for (unsigned frame = 0; frame < 24; frame++) {
-        uint32_t phase = 13*SW_BAR + frame*8192;
+        uint32_t phase = 29*SW_BAR + frame*8192;
         int eye = sw_eye(sw_journey(phase));
         observations = 0;
         ui.force = 1;
@@ -246,24 +246,6 @@ static uint16_t crossing_pixel(int x, int y)
 
 /* Read the projected jamb at floor-relative rows, excluding wash and
  * text. A full-width room has no on-screen jamb. */
-static int room_columns(int y)
-{
-    int n=0;
-    for (int x=0; x<240; x++) n+=crossing_pixel(x,y)==0x54f0;
-    return n;
-}
-
-static int street_aperture(void)
-{
-    for (int x=96; x<149; x++)
-        if (crossing_pixel(x-3,65)==0x548f && crossing_pixel(x-1,65)==0x548f &&
-            crossing_pixel(x,65)==0x1928 && crossing_pixel(x+22,65)==0x1928 &&
-            crossing_pixel(x+23,65)==0x548f && crossing_pixel(x-12,57)==0xd450 &&
-            crossing_pixel(x+6,78)==0xfd82)
-            return x;
-    return -1;
-}
-
 static void door_frame(const char *out, uint32_t seed, int large, const char *kind,
                        unsigned i, uint32_t phase)
 {
@@ -276,98 +258,321 @@ static void door_frame(const char *out, uint32_t seed, int large, const char *ki
     }
 }
 
-static int check_door_path(const char *out, uint32_t seed, int large)
+/* Final RGB565, independent of travel HUD, route flags and thresholds. */
+static int fully_inside(void)
 {
-    int failed=0;
-    for (unsigned reverse=0; reverse<2; reverse++) {
-        const sw_leg *leg=sw_legs+reverse;
-        int prev=-1, crossings=0, bad=0;
-        for (unsigned frame=0; frame<=16; frame++) {
-            unsigned phase=leg->start*(SW_BAR/4)+frame*SW_BAR/32;
-            door_frame(out,seed,large,reverse?"out":"in",frame,phase);
-            int columns=room_columns(65);
-            int x=reverse ? 40-2*(int)frame : 8+2*(int)frame;
-            if (x<=24) {
-                int l=street_aperture();
-                if (l!=132-x/2) bad=1;
-            } else {
-                int l=120-15*(x-24);
-                if (l>0 && (crossing_pixel(l-1,65)!=0x548f ||
-                            crossing_pixel(l,65)!=0x54f0 ||
-                            crossing_pixel(l,78)!=0xfd82)) bad=1;
-                if (x>=34 && columns<236) bad=1;
-            }
-            int inside=crossing_pixel(120,65)==0x54f0 && x>24;
-            if (prev>=0 && inside!=prev) {
-                crossings++;
-                if (inside==(int)reverse) bad=1;
-            }
-            prev=inside;
-        }
-        if (bad || crossings!=1) {
-            fprintf(stderr,"Door path raster failure seed=%x large=%d reverse=%u crossings=%d\n",
-                    seed,large,reverse,crossings);
-            failed=1;
-        }
-    }
-    for (unsigned i=0; i<5; i++) {
-        door_frame(out,seed,large,"hold",i,3*SW_BAR/4+i*SW_BAR/8);
-        if (room_columns(65)<236 || crossing_pixel(120,78)!=0xfd82 ||
-            crossing_pixel(120,95)!=0x3a8c) failed=1;
-    }
-    return failed;
+    return crossing_pixel(0,0)==0x29a9 && crossing_pixel(239,0)==0x29a9 &&
+           crossing_pixel(0,98)==0x41cd && crossing_pixel(239,98)==0x41cd &&
+           (crossing_pixel(116,88)==0x8b78 || crossing_pixel(120,88)==0x8b78 ||
+            crossing_pixel(124,88)==0x8b78);
 }
 
-/* Compare final LCD pixels immediately across the depth cutoff, not
- * just the jamb and sill. These rows avoid the travel label and HUD. */
-static int check_door_boundary(const char *out, uint32_t seed, int large)
+static int check_door_path(const char *out, uint32_t seed, int large)
 {
-    int failed=0;
-    for (unsigned reverse=0; reverse<2; reverse++) {
-        const sw_leg *leg=sw_legs+reverse;
-        uint32_t edge=(reverse ? leg->start : leg->end)*(SW_BAR/4);
-        uint16_t before[2][240];
-        const int rows[]={0,98};
-        door_frame(out,seed,large,reverse?"out-edge":"in-edge",0,edge-1);
-        for (unsigned row=0; row<NELEM(rows); row++)
-            for (int x=0; x<240; x++) before[row][x]=crossing_pixel(x,rows[row]);
-        door_frame(out,seed,large,reverse?"out-edge":"in-edge",1,edge+1);
-        unsigned changed[2]={0};
-        for (unsigned row=0; row<NELEM(rows); row++)
-            for (int x=0; x<240; x++)
-                changed[row]+=before[row][x]!=crossing_pixel(x,rows[row]);
-        if (changed[0] || changed[1] || before[0][120]==before[1][120]) {
-            fprintf(stderr,"Door depth boundary raster failure seed=%x large=%d reverse=%u upper=%u lower=%u\n",
-                    seed,large,reverse,changed[0],changed[1]);
-            failed=1;
+    unsigned first=0, last=0, count=0, moving=0;
+    uint32_t previous=0;
+    for (unsigned i=0; i<=18*32; i++) {
+        uint32_t phase=i*(SW_BAR/32);
+        door_frame(NULL,seed,large,"path",i,phase);
+        if (!fully_inside()) continue;
+        if (!count) first=i;
+        if (count && i!=last+1) break;
+        last=i;
+        count++;
+        uint32_t detail=fnv(0,host_screen+(graph_y()+graph_h()*52/100)*240,240*sizeof(uint16_t));
+        moving+=previous && detail!=previous;
+        previous=detail;
+    }
+    if (count<8*32 || count>16*32 || moving<count/3) {
+        fprintf(stderr,"Warehouse duration/motion raster failure seed=%x large=%d samples=%u motion=%u\n",
+                seed,large,count,moving);
+        return 1;
+    }
+    /* Same floor contact along the two independently placed portals;
+     * at the east return the distinct pink lintel identifies the exit. */
+    const unsigned phases[]={SW_BAR/4, 16*SW_BAR+SW_BAR/2};
+    for (unsigned i=0; i<2; i++) {
+        door_frame(out,seed,large,i?"out":"in",0,phases[i]);
+        int contact=0, jamb=0, open=0;
+        for (int x=60; x<180; x++) {
+            contact+=crossing_pixel(x,78)==0xfd82;
+            jamb+=crossing_pixel(x,44)==0x548f;
+            open+=crossing_pixel(x,44)==0x29a9;
+        }
+        if (contact<18 || jamb<4 || open<8 || fully_inside()) {
+            fprintf(stderr,"Warehouse portal sill raster failure portal=%u contact=%d jamb=%d open=%d\n",
+                    i,contact,jamb,open);
+            return 1;
         }
     }
-    return failed;
+    printf("Warehouse RGB565 seed=%x large=%d complete duration %.3f–%.3f bars; moving samples=%u\n",
+           seed,large,(last-first)/32.,(last-first+2)/32.,moving);
+    return 0;
+}
+
+static int check_door_boundary(const char *out, uint32_t seed, int large)
+{
+    const unsigned edges[]={5*SW_BAR/4,61*SW_BAR/4};
+    for (unsigned i=0; i<NELEM(edges); i++) {
+        for (int j=-1; j<=1; j++) {
+            door_frame(out,seed,large,i?"out-edge":"in-edge",j+1,edges[i]+j);
+            if (!fully_inside()) {
+                fprintf(stderr,"Warehouse room boundary raster failure edge=%u offset=%d\n",i,j);
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
 static int check_door_wrap(const char *out, uint32_t seed, int large)
 {
-    const uint32_t phases[]={SW_LOOP-1,0,1};
-    uint16_t patch[47][61];
-    int previous=-1, failed=0;
+    /* Similar screen row, but not identity: the porch moves with one
+     * world column at the seam. Compare its solid window after aligning. */
+    const unsigned phases[]={SW_LOOP-1,0,1};
+    uint16_t previous[12][18];
     for (unsigned i=0; i<NELEM(phases); i++) {
         door_frame(out,seed,large,"wrap",i,phases[i]);
-        int l=street_aperture();
-        if (l<0 || (i && (previous<0 || l!=previous-(i==1)))) failed=1;
-        if (l>=0) for (int y=0; y<47; y++) for (int x=0; x<61; x++) {
-            uint16_t pixel=crossing_pixel(l-37+x,26+y);
-            if (i && previous>=0 && pixel!=patch[y][x]) failed=1;
-            patch[y][x]=pixel;
+        for (int y=0; y<12; y++) for (int x=0; x<18; x++) {
+            uint16_t pixel=crossing_pixel(132+x+(i==0),45+y);
+            if (i && pixel!=previous[y][x]) {
+                fputs("Warehouse entry visual seam raster failure\n",stderr);
+                return 1;
+            }
+            previous[y][x]=pixel;
         }
-        previous=l;
     }
-    if (failed) fprintf(stderr,"Door wrap raster failure seed=%x large=%d\n",seed,large);
+    return 0;
+}
+
+/* Keep world position and sway identical while changing the published
+ * beat/DROP word. Witness actual wall pixels, never lamp or HUD ink. */
+static void warehouse_light_row(uint32_t phase, uint32_t word, int y, int off,
+                                uint16_t pixels[SW_WIDTH])
+{
+    subway_ui.active=subway_ui.initialized=1;
+    subway_ui.distance=2*phase;
+    subway_ui.last_word=word;
+    BG_SNAPSHOT_STORE(&subway_state,word);
+    ui.force=1;
+    /* Isolate layer 2 from unrelated street/platform wash. */
+    sw_light_disabled=off ? 1 : 2;
+    draw_subway();
+    sw_light_disabled=0;
+    check_light_work();
+    for (int x=0;x<SW_WIDTH;x++) pixels[x]=crossing_pixel(x,y);
+}
+
+static int check_warehouse_lights(int large)
+{
+    const uint32_t idle=SUB_RUNNING|8192u, beat=SUB_RUNNING;
+    uint16_t base[SW_WIDTH], low[SW_WIDTH], pulse[SW_WIDTH], drop[SW_WIDTH];
+    assert(graph_h()==220);
+    int failed=0;
+    for (unsigned seed=0x106;seed<=0x107;seed++) {
+        subway_seed=seed;
+        uint32_t phase=8*SW_BAR+8192;
+        warehouse_light_row(phase,idle,38,1,base);
+        warehouse_light_row(phase,idle,38,0,low);
+        warehouse_light_row(phase,beat,38,0,pulse);
+        warehouse_light_row(phase,beat|SUB_DROP,38,0,drop);
+        int lit=0, boosted=0, pink=0;
+        for (int x=0;x<SW_WIDTH;x++) if (base[x]==0x29a9) {
+            lit+=low[x]!=base[x];
+            boosted+=low[x]!=base[x] && (pulse[x]&31)>(low[x]&31);
+            pink+=low[x]!=base[x] && (drop[x]>>11)>(pulse[x]>>11) &&
+                  (drop[x]&0x7e0)<(pulse[x]&0x7e0);
+        }
+        if (lit<12 || boosted<6 || pink<6) {
+            fprintf(stderr,"Warehouse wall beam raster failure layout=%d seed=%x lit=%d beat=%d DROP=%d\n",
+                    large,seed,lit,boosted,pink);
+            failed=1;
+        }
+        const unsigned start[]={47*SW_BAR,61*SW_BAR/4}, end[]={SW_LOOP,17*SW_BAR};
+        for (unsigned door=0;door<NELEM(start);door++) {
+            int exposed=0, masked=0, leak=0;
+            for (phase=start[door];phase<end[door];phase+=SW_BAR/32) {
+                for (int y=36;y<=51;y+=3) {
+                    warehouse_light_row(phase,beat|SUB_DROP,y,1,base);
+                    warehouse_light_row(phase,beat|SUB_DROP,y,0,drop);
+                    for (int x=0;x<SW_WIDTH;x++) {
+                        if (base[x]==0x29a9 && drop[x]!=base[x]) exposed++;
+                        if (base[x]==0x1928) {
+                            masked++;
+                            leak+=drop[x]!=base[x];
+                        }
+                    }
+                }
+            }
+            if (!exposed || !masked || leak) {
+                fprintf(stderr,"Warehouse portal beam occlusion failure layout=%d seed=%x portal=%u open=%d masked=%d leak=%d\n",
+                        large,seed,door,exposed,masked,leak);
+                failed=1;
+            }
+            printf("Warehouse RGB565 portal layout=%d seed=%x portal=%u open=%d masked=%d leak=%d\n",
+                   large,seed,door,exposed,masked,leak);
+        }
+        printf("Warehouse RGB565 wall layout=%d seed=%x light=%d beat=%d DROP=%d\n",
+               large,seed,lit,boosted,pink);
+    }
     return failed;
+}
+
+/* Compare complete final paints; locate fixture ink independently of
+ * the effects. Pixel coordinates here are LCD rows, not logical room Y. */
+static uint16_t warehouse_pixels[2][220][SW_WIDTH];
+
+static void warehouse_paint(uint32_t phase, uint32_t word, int effect, int off, int slot)
+{
+    subway_ui.active=subway_ui.initialized=1;
+    subway_ui.distance=2*phase;
+    subway_ui.last_word=word;
+    BG_SNAPSHOT_STORE(&subway_state,word);
+    ui.force=1;
+    sw_light_disabled=effect==0 && off;
+#ifdef BGIRL_WAREHOUSE_FAN_WITNESS
+    sw_fan_disabled=effect==1 && off;
+    sw_emitter_disabled=effect==2 && off;
+#endif
+    draw_subway();
+    sw_light_disabled=0;
+#ifdef BGIRL_WAREHOUSE_FAN_WITNESS
+    sw_fan_disabled=sw_emitter_disabled=0;
+#endif
+    check_light_work();
+    assert(graph_h()==220 && !sw_geometry.dropped && !sw_lighting.overflow);
+    for (unsigned y=0;y<220;y++)
+        for (unsigned x=0;x<SW_WIDTH;x++)
+            warehouse_pixels[slot][y][x]=swap16(host_screen[(graph_y()+y)*SW_WIDTH+x]);
+}
+
+static int warehouse_delta(int x, int y)
+{
+    return warehouse_pixels[0][y][x]!=warehouse_pixels[1][y][x];
+}
+
+static int check_warehouse_attachments(int large, const char *only)
+{
+    int fail=0;
+    for (unsigned seed=0x106;seed<=0x107;seed++) {
+        subway_seed=seed;
+        if (!strcmp(only,"wash-attach")) {
+            unsigned complete=0, edge=0;
+            for (unsigned offset=0;offset<SW_BAR;offset+=SW_BAR/16) {
+                uint32_t phase=8*SW_BAR+offset;
+                int world=sw_journey(phase).x;
+                warehouse_paint(phase,SUB_RUNNING|8192,0,1,0);
+                warehouse_paint(phase,SUB_RUNNING|8192,0,0,1);
+                for (int cell=-1;cell<=5;cell++) {
+                    int lens=SW_WIDTH/2-world+128*cell+57;
+                    if (lens<-2 || lens>SW_WIDTH+1) continue;
+                    const int rows[]={73,77,81};
+                    for (unsigned i=0;i<NELEM(rows);i++) {
+                        int row=rows[i], first=240,last=-1;
+                        for (int x=clamp(lens-22,0,240);x<clamp(lens+23,0,240);x++)
+                            if (warehouse_delta(x,row)) {
+                                if (first==240) first=x;
+                                last=x;
+                            }
+                        int clipped=lens<12||lens>227;
+                        /* Unclipped penumbra centered to half-pixel;
+                         * at the LCD edge check the surviving intersection. */
+                        int bad=clipped ?
+                            ((lens<0 || lens>=240) ? (i==2 && (last<0 ||
+                               (lens<0 ? first!=0 : last!=239))) :
+                              (last<0 || first>lens || last<lens-1)) :
+                            (last<first || abs(first+last+1-2*lens)>1);
+                        if (lens>=0 && lens<240) bad|=warehouse_pixels[0][72][lens]!=0xbff6;
+                        if (bad) {
+                            fprintf(stderr,"Warehouse wash attachment failure seed=%x phase=%u lens=%d row=%d span=%d..%d\n",
+                                    seed,phase,lens,row,first,last);
+                            fail=1;
+                        }
+                        if (clipped) edge++;
+                        else complete++;
+                    }
+                }
+            }
+            assert(complete && edge);
+            printf("Wash RGB565 layout=%d seed=%x centered rows=%u edge rows=%u\n",large,seed,complete,edge);
+        } else if (!strcmp(only,"fan-attach") || !strcmp(only,"fan-motion")) {
+            unsigned mounts=0, near=0, depth=0, moved=0;
+            for (unsigned offset=0;offset<SW_BAR;offset+=SW_BAR/8) {
+                uint32_t phase=8*SW_BAR+offset;
+                int source[SW_WIDTH], count=0;
+                warehouse_paint(phase,SUB_RUNNING,2,1,0);
+                warehouse_paint(phase,SUB_RUNNING,2,0,1);
+                for (int x=42;x<198;x++)
+                    if (warehouse_pixels[1][169][x]==0xfed0 && warehouse_delta(x,169) &&
+                        warehouse_pixels[1][169][x-2]==0xfed0 &&
+                        warehouse_pixels[1][169][x+2]==0xfed0 &&
+                        warehouse_pixels[0][169][x]==0x1928)
+                        source[count++]=x;
+                mounts+=count;
+                for (int direction=0;direction<2;direction++) {
+                    uint32_t word=SUB_RUNNING|direction*(SW_BAR/2);
+                    warehouse_paint(phase,word,1,1,0);
+                    warehouse_paint(phase,word,1,0,1);
+                    for (int j=0;j<count;j++) {
+                        int x=source[j], n=0, hits=0, opposite=0;
+                        for (int k=-3;k<=3;k++) n+=warehouse_delta(x+k,171);
+                        for (int ray=-12;ray<=12;ray+=12) {
+                            int swing=direction ? 28 : -28;
+                            int end=x+swing+ray;
+                            int mid=x+(swing+ray)*26/44;
+                            hits+=warehouse_delta(end,213) &&
+                                  (warehouse_delta(mid-1,195) || warehouse_delta(mid,195) ||
+                                   warehouse_delta(mid+1,195));
+                            opposite+=warehouse_delta(x-swing+ray,213);
+                        }
+                        near+=n>0;
+                        int on_floor=0;
+                        for (int k=-40;k<=40;k++) on_floor+=warehouse_delta(x+k,213);
+                        depth+=on_floor>=3;
+                        moved+=hits==3 && opposite<3;
+                    }
+                }
+            }
+            int bad=!strcmp(only,"fan-motion") ? !mounts || moved!=2*mounts :
+                     !mounts || near!=2*mounts || depth!=2*mounts;
+            if (bad) fprintf(stderr,"Warehouse %s failure seed=%x mounts=%u contact=%u depth=%u moved=%u\n",
+                             only,seed,mounts,near,depth,moved);
+            printf("Fan RGB565 layout=%d seed=%x mounts=%u contact=%u depth=%u moved=%u\n",
+                   large,seed,mounts,near,depth,moved);
+            fail|=bad;
+        } else {
+            unsigned rays=0, leaks=0;
+            const unsigned start[]={47*SW_BAR,61*SW_BAR/4}, end[]={SW_LOOP,17*SW_BAR};
+            for (unsigned door=0;door<NELEM(start);door++)
+                for (uint32_t phase=start[door];phase<end[door];phase+=SW_BAR/64) {
+                    sw_portal p=sw_warehouse_portal(sw_journey(phase));
+                    int near=clamp(p.depth,0,32),half=p.width/2+near*5;
+                    if (!p.visible || near>=32 || (near>=22 && p.center-half<=0 &&
+                        p.center+half>=SW_WIDTH-1)) continue;
+                    if (p.exit && p.depth<0) half+=p.depth;
+                    warehouse_paint(phase,SUB_RUNNING|phase%SW_BAR,1,1,0);
+                    warehouse_paint(phase,SUB_RUNNING|phase%SW_BAR,1,0,1);
+                    for (int y=0;y<220;y++) for (int x=0;x<240;x++) if (warehouse_delta(x,y)) {
+                        rays++;
+                        if (half<0 || x<p.center-half || x>p.center+half ||
+                            y<169 || y>213 || (y>=(SW_FLOOR+near)*220/100)) leaks++;
+                    }
+                }
+            if (!rays || leaks) fprintf(stderr,"Warehouse fan-mask failure seed=%x rays=%u leaks=%u\n",seed,rays,leaks);
+            printf("Fan portal layout=%d seed=%x rays=%u leaks=%u\n",large,seed,rays,leaks);
+            fail|=!rays || leaks;
+        }
+    }
+    return fail;
 }
 
 static int check_door_rasters(const char *out, int large, const char *only)
 {
     int failed=0;
+    if (!only || !strcmp(only,"lights")) failed|=check_warehouse_lights(large);
+    const char *witnesses[]={"wash-attach","fan-attach","fan-motion","fan-mask"};
+    for (unsigned i=0;i<NELEM(witnesses);i++)
+        if (!only || !strcmp(only,witnesses[i])) failed|=check_warehouse_attachments(large,witnesses[i]);
     sw_light_disabled=1;
     for (uint32_t seed=0x106; seed<=0x107; seed++) {
         if (!only || !strcmp(only,"path")) failed|=check_door_path(out,seed,large);
@@ -481,13 +686,13 @@ static int check_cutaway(void)
             int previous_x=-1,previous_y=-1;
             subway_seed=seeds[k];
             for (int j=-2; j<=34; j++) {
-                unsigned phase=start+(end-start)*j/32;
+                unsigned phase=(int)start+(int)(end-start)*j/32;
                 sw_route route=sw_journey(phase);
                 int floor=lower->floor-route.eye;
-                int ax=120+sw_world_x(a)-route.x, bx=120+sw_world_x(b)-route.x;
+                int ax=120+sw_route_x(a)-route.x, bx=120+sw_route_x(b)-route.x;
                 int ay=a->floor-route.eye, by=b->floor-route.eye;
                 int left,right;
-                sw_platform_bounds(route,&left,&right);
+                sw_platform_bounds((sw_route){.x=route.x-SW_INSERT},&left,&right);
                 sw_scene(phase,h,route);
                 assert(!sw_geometry.dropped);
                 raster_fixture();
@@ -572,7 +777,7 @@ static void check_landmark_masks(void)
             ui.force=1;
             subway_frame(phase,0x107);
             if (link->treatment==SW_GRADE) {
-                int x=120+(sw_world_x(a)+sw_world_x(b))/2-route.x;
+                int x=120+(sw_route_x(a)+sw_route_x(b))/2-route.x;
                 assert(crossing_pixel(x,10)==0x1928);
                 assert(crossing_pixel(x-25,23)==0x548f);
                 assert(crossing_pixel(x+25,23)==0x548f);
@@ -597,7 +802,7 @@ static void check_rendered_contacts(void)
     for (unsigned frame = 0; frame < 8; frame++) {
         observations = 0;
         ui.force = 1;
-        subway_frame(14*SW_BAR + frame*4096,0x106);
+        subway_frame(30*SW_BAR + frame*4096,0x106);
         for (unsigned j = 0; j < observations; j++) {
             observed_rect a = observed[j];
             if (a.kind != SW_OBS_SHOE || a.x < 0 || a.xx >= 240 ||
@@ -691,13 +896,20 @@ static void clock_and_travel(void)
         for (unsigned i = 1; i <= 101; i++)
             subway_observe(epoch | SUB_RUNNING | ((base + i) & SUB_PHASE_MASK));
         uint32_t dense = subway_ui.distance;
-        assert(dense == ((start + (101u << rate)) & SW_DISTANCE_MASK));
+        assert(dense == ((start + (101u << rate)) % SW_DISTANCE_PERIOD));
         subway_ui.active = subway_ui.initialized = 0;
         subway_observe(epoch | SUB_RUNNING | base);
         subway_observe(epoch | ((base + 101u) & SUB_PHASE_MASK)); /* terminal partial */
         assert(subway_ui.distance == dense);
         subway_observe((2u << 25) | SUB_RUNNING | 19u);
         assert(subway_ui.distance == dense); /* restart at nonzero phase */
+        subway_ui.active=subway_ui.initialized=0;
+        subway_observe(epoch|SUB_RUNNING|37u);
+        uint32_t long_start=subway_ui.distance;
+        subway_observe(epoch|SUB_RUNNING|36u); /* maximum unambiguous modular delta */
+        assert(subway_ui.distance==(long_start+(SUB_PHASE_MASK<<rate))%SW_DISTANCE_PERIOD);
+        subway_ui.distance=dense;
+        subway_ui.last_word=(2u<<25)|SUB_RUNNING|19u;
         subway_hide();
         subway_observe((2u << 25) | SUB_RUNNING | 10119u);
         assert(subway_ui.distance == dense); /* no hidden catch-up */
@@ -708,13 +920,13 @@ static void clock_and_travel(void)
     subway_hide();
     subway_ui.initialized = 0;
     subway_ui.rate = 1;
-    subway_observe(SUB_RUNNING | (14*SW_BAR-1));
+    subway_observe(SUB_RUNNING | (30*SW_BAR-1));
     assert(!subway_ui.entry);
-    subway_observe(SUB_RUNNING | 14*SW_BAR);
+    subway_observe(SUB_RUNNING | 30*SW_BAR);
     assert(subway_ui.entry && sw_journey(subway_ui.distance >> 1).place == SW_WATERFRONT);
     subway_hide();
-    subway_observe(SUB_RUNNING | 15*SW_BAR);
-    assert(!subway_ui.entry && subway_ui.distance == 28*SW_BAR);
+    subway_observe(SUB_RUNNING | 31*SW_BAR);
+    assert(!subway_ui.entry && subway_ui.distance == 60*SW_BAR);
 
     song.g[G_CLOCK] = 1;
     events_block(32);
@@ -868,9 +1080,9 @@ static void check_panel(const char *out, int large)
 static void check_light_pixels(int large)
 {
     static uint16_t unlit[240*240];
-    static const uint32_t phases[] = {0, 1u<<16, 182598, 3u<<16,
-                                     5u<<16, 7u<<16, 12u<<16, 13u<<16,
-                                     14u<<16, 15u<<16, 18u<<16, 19u<<16};
+    static const uint32_t phases[] = {47u<<16, 16*SW_BAR+182598, 19u<<16,
+                                     21u<<16, 23u<<16, 28u<<16, 29u<<16,
+                                     30u<<16, 31u<<16, 34u<<16, 35u<<16, 6u<<16};
     unsigned lit_pixels[SW_LIGHT_LAYERS] = {0,0}, edge = 0, cross_band = 0;
     unsigned palettes = 0, platform_strengths = 0;
     for (unsigned palette = 0; palette < NPALETTES; palette++) {
@@ -989,10 +1201,10 @@ static int check_route(void)
         const sw_endpoint *b=sw_ends+(leg->reverse?link->a:link->b);
         unsigned start=leg->start*SW_BAR/4, end=leg->end*SW_BAR/4;
         sw_route entry=sw_journey(start), mid=sw_journey((start+end)/2), arrival=sw_journey(end);
-        assert(entry.place==a->place && entry.x==sw_world_x(a) && entry.eye==a->floor-SW_FLOOR);
+        assert(entry.place==a->place && entry.x==sw_route_x(a) && entry.eye==a->floor-SW_FLOOR);
         assert(mid.leg==leg && mid.place==a->place && mid.target==b->place);
         assert(mid.progress==SW_BAR/2 && mid.eye==(a->floor+b->floor)/2-SW_FLOOR);
-        assert(arrival.place==b->place && arrival.x==sw_world_x(b) && arrival.eye==b->floor-SW_FLOOR);
+        assert(arrival.place==b->place && arrival.x==sw_route_x(b) && arrival.eye==b->floor-SW_FLOOR);
         const unsigned bounds[]={start,end};
         for (unsigned j=0; j<NELEM(bounds); j++) {
             sw_route p=sw_journey(bounds[j]-1), q=sw_journey(bounds[j]), r=sw_journey(bounds[j]+1);
@@ -1001,11 +1213,46 @@ static int check_route(void)
         }
     }
     assert(sw_journey(SW_LOOP).place==SW_STREET && sw_journey(SW_LOOP).x==0);
-    assert(SW_WORLD-sw_journey(SW_LOOP-1).x<=1);
+    assert(SW_ROUTE_WORLD-sw_journey(SW_LOOP-1).x<=1);
     assert(sw_valid_districts(&sw_reach,sw_ends,sw_links,NELEM(sw_links)));
     puts("Authored graph and route boundary continuity PASS");
     return 0;
 #endif
+}
+
+/* Drive the real UI paint gate at ordinary tempo across both wraps.
+ * Full route captures do not reset the observer between frames. */
+static void capture_warehouse(const char *out, unsigned seed)
+{
+    for (unsigned large=0; large<2; large++) {
+        stage_setup(0); pal(UI_STUDIO_INDEX);
+        ui_home_view=HV_SUBWAY;
+        ui_prefs=large?PREF_LARGE:0;
+        subway_ui.rate=1;
+        subway_ui.overlay=subway_ui.active=subway_ui.initialized=0;
+        subway_seed=seed;
+        unsigned frames=0, prior=subway_graph.paints;
+        char path[512];
+        snprintf(path,sizeof path,"%s/%s-times.csv",out,large?"large":"normal");
+        FILE *timing=fopen(path,"w");
+        assert(timing);
+        fprintf(timing,"frame,ms,musicBar,routeBar,height\n");
+        for (unsigned ms=0; ms<=122000; ms+=67) {
+            uint32_t phase=(uint64_t)ms*SW_BAR*128u/(4*60000);
+            fm1_ms=ms;
+            BG_SNAPSHOT_STORE(&subway_state,SUB_RUNNING|(phase&SUB_PHASE_MASK));
+            draw_subway();
+            assert(subway_ui.distance==2*(phase%SW_LOOP));
+            assert(subway_graph.paints==prior+1 && !sw_geometry.dropped && !sw_lighting.overflow);
+            prior=subway_graph.paints;
+            char name[64];
+            snprintf(name,sizeof name,"%s-cadence-%04u",large?"large":"normal",frames++);
+            write_ppm(out,"SUBWAY",name);
+            fprintf(timing,"SUBWAY_%s.ppm,%u,%.7f,%.7f,%u\n",name,ms,
+                    phase/(double)SW_BAR,subway_ui.distance/(2.*SW_BAR),graph_h());
+        }
+        assert(!fclose(timing));
+    }
 }
 
 int main(int argc, char **argv)
@@ -1016,6 +1263,11 @@ int main(int argc, char **argv)
     check_attachments(102);
 #endif
     assert(argc == 2);
+    const char *cadence=getenv("BGIRL_NATIVE_WAREHOUSE_CADENCE");
+    if (cadence) {
+        capture_warehouse(argv[1],strtoul(cadence,NULL,0));
+        return 0;
+    }
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
     if (getenv("BGIRL_NATIVE_MASK_ORACLE")) {
         for (int large=0; large<2; large++) {
@@ -1042,10 +1294,10 @@ int main(int argc, char **argv)
         return failed;
     }
 #endif
-    const uint32_t phases[] = {0,2*65536+32768,3*65536+32768,4*65536,5*65536,
-        5*65536+16384,7*65536,12*65536+32768,13*65536+32768,14*65536,15*65536,16*65536,17*65536,
-        18*65536+32768,19*65536+32768,20*65536,28*65536+32768,
-        29*65536+32768,30*65536,31*65536};
+    const uint32_t phases[] = {0,18*65536+32768,19*65536+32768,20*65536,21*65536,
+        21*65536+16384,23*65536,28*65536+32768,29*65536+32768,30*65536,31*65536,32*65536,33*65536,
+        34*65536+32768,35*65536+32768,36*65536,44*65536+32768,
+        45*65536+32768,46*65536,47*65536};
     const char *names[] = {"street","down-entry","down-exit","platform","train-a",
         "train-b","train-c","up-entry","up-exit","waterfront","waterfront-a",
         "waterfront-b","waterfront-c","water-down-entry","water-down-exit",
@@ -1061,10 +1313,10 @@ int main(int argc, char **argv)
     int peak_large = 0;
     assert(sw_first(-1,64).cell == -1 && sw_first(-1,64).x == -63);
     assert(sw_first(63,64).cell == 0 && sw_first(64,64).cell == 1);
-    assert(sw_eye(sw_journey((4u<<16)-1)) == SW_RISE-1);
-    assert(sw_eye(sw_journey(4u<<16)) == SW_RISE);
-    assert(sw_eye(sw_journey((14u<<16)-1)) == 0);
-    assert(sw_eye(sw_journey(14u<<16)) == 0);
+    assert(sw_eye(sw_journey((20u<<16)-1)) == SW_RISE-1);
+    assert(sw_eye(sw_journey(20u<<16)) == SW_RISE);
+    assert(sw_eye(sw_journey((30u<<16)-1)) == 0);
+    assert(sw_eye(sw_journey(30u<<16)) == 0);
     subway_seed = 0x106;
     assert(sw_train_x(5u<<16)-sw_train_x((5u<<16)+16384) > 16);
     uint32_t detail = sw_detail(SW_STREET,0,4,0);
@@ -1127,7 +1379,7 @@ int main(int argc, char **argv)
                 assert(subway_frame(phases[i],capture_seed) == hashes[i]);
             }
         }
-        for (unsigned i = 0; i < 1024; i++) {
+        for (unsigned i = 0; i < SW_LOOP/2048; i++) {
             uint32_t dense = subway_frame(i*2048,capture_seed);
             for (unsigned check = 0; check < NELEM(phases); check++)
                 if (phases[check] == i*2048) assert(dense == hashes[check]);
@@ -1157,7 +1409,7 @@ int main(int argc, char **argv)
         /* Cover both transitions and their boundaries at finer steps with
          * widely spaced seeds, including the failing seed. */
         unsigned transition_peak = 0;
-        const uint32_t entrances[] = {2u<<16, 12u<<16, 18u<<16, 28u<<16};
+        const uint32_t entrances[] = {0, 15u<<16, 18u<<16, 28u<<16, 34u<<16, 44u<<16};
         for (uint32_t i = 0; i < 4096; i++) {
             subway_seed = 361798u + i*0x9e3779b9u;
             for (unsigned stair = 0; stair < NELEM(entrances); stair++) {
@@ -1176,7 +1428,7 @@ int main(int argc, char **argv)
         printf("Transition sweep height=%u emitted=%u dropped=0\n",graph_h(),transition_peak);
         for (unsigned seed = 0; seed < 1024; seed++) {
             subway_seed = seed;
-            for (uint32_t phase = 0; phase < (32u<<16); phase += 1024) {
+            for (uint32_t phase = 0; phase < SW_LOOP; phase += 1024) {
                 check_geometry(phase);
                 if (sw_geometry.count > max_emitted) {
                     max_emitted = sw_geometry.count;

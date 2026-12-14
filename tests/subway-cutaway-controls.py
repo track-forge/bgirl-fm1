@@ -45,7 +45,53 @@ fixtures = {
                     "sw_fill(left,(p<q?p:q)-16,right-1,(p>q?p:q)+2,SW_TILE);", "open well"),
 }
 
-for name, mutation in fixtures.items():
+door_fixtures = {
+    "frozen-warehouse": (
+        "int world=route.x;\n    if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;\n    sw_geometry.left=left;",
+        "int world=32;\n    sw_geometry.left=left;", "Warehouse duration/motion raster failure"),
+    "short-warehouse": (
+        "sw_fill(left,0,right-1,100,SW_ROOM_WALL);",
+        "sw_fill(left,0,right-1,100,world>200?SW_SHADOW:SW_ROOM_WALL);",
+        "Warehouse duration/motion raster failure"),
+    "detached-exit": (
+        "sw_line(left-p.trim,SW_FLOOR,right+p.trim,SW_FLOOR,SW_RAIL);",
+        "if (!p.exit) sw_line(left-p.trim,SW_FLOOR,right+p.trim,SW_FLOOR,SW_RAIL);",
+        "Warehouse portal sill raster failure portal=1"),
+}
+light_fixtures = {
+    "oversize-beam": (
+        "int beam_height=clamp(sw_screen_y(70)-beam_top,1,CA_FM1_LIGHT_H);",
+        "int beam_height=sw_screen_y(70)-beam_top;", "Warehouse wall beam raster failure"),
+    "flat-beat": (
+        "drop?0xf81f:0x47fe,2+beat+2*drop);",
+        "drop?0xf81f:0x47fe,2+2*drop);", "Warehouse wall beam raster failure"),
+    "flat-drop": (
+        "drop?0xf81f:0x47fe,2+beat+2*drop);",
+        "0x47fe,2+beat);", "Warehouse wall beam raster failure"),
+    "beam-over-mask": (
+        "sw_fill(left-p.trim,bottom,right+p.trim,100,SW_MORTAR);",
+        "sw_fill(left-p.trim,bottom,right+p.trim,100,SW_MORTAR); sw_lighting.before[2]=sw_geometry.count;",
+        "Warehouse portal beam occlusion failure"),
+}
+attachment_fixtures = {
+    "wash-detached": ("sw_receive_light(2,lamp,beam_top,64,beam_height,",
+                      "sw_receive_light(2,lamp+8,beam_top,64,beam_height,", "wash-attach", "wash attachment"),
+    "fan-detached": ("sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);",
+                     "sw_line(emitter+7,SW_EMITTER_Y,emitter+7+swing+ray,97,SW_LASER);",
+                     "fan-attach", "fan-attach"),
+    "fan-frozen": ("unsigned cycle=word&(SW_BAR-1);", "unsigned cycle=0;",
+                   "fan-motion", "fan-motion"),
+    "fan-over-mask": ("sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);",
+                      "{ sw_geometry.left=0; sw_geometry.right=SW_WIDTH; "
+                      "sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER); "
+                      "sw_geometry.left=left; sw_geometry.right=right; }",
+                      "fan-mask", "fan-mask"),
+}
+all_fixtures = {**fixtures, **door_fixtures, **light_fixtures,
+                **{k: (old, new, f"Warehouse {witness} failure")
+                   for k, (old, new, _, witness) in attachment_fixtures.items()}}
+for name in sys.argv[2:] or all_fixtures:
+    mutation = all_fixtures[name]
     fixture = out / "fixture.i"
     exe = out / "render"
     if mutation:
@@ -56,11 +102,16 @@ for name, mutation in fixtures.items():
     else:
         fixture.write_text(baseline)
     subprocess.run([cc, *flags, str(fixture), "-lm", "-o", str(exe)], check=True)
+    env = ({"BGIRL_NATIVE_DOOR_ORACLE": attachment_fixtures[name][2]} if name in attachment_fixtures else
+           {"BGIRL_NATIVE_DOOR_ORACLE": "lights"} if name in light_fixtures else
+           {"BGIRL_NATIVE_DOOR_ORACLE": "path"} if name in door_fixtures else
+           {"BGIRL_NATIVE_MASK_ORACLE": "1"})
     result = subprocess.run([str(exe), str(out)], text=True, capture_output=True,
-                            env={**os.environ, "BGIRL_NATIVE_MASK_ORACLE": "1"})
+                            env={**os.environ, **env})
     (out / f"{name}.log").write_text(result.stdout + result.stderr)
     if mutation:
-        if result.returncode != 1 or f"Cutaway {witness} " not in result.stderr:
+        message = witness if name in door_fixtures or name in light_fixtures or name in attachment_fixtures else f"Cutaway {witness} "
+        if result.returncode != 1 or message not in result.stderr:
             raise RuntimeError(f"{name}: expected {witness}; see {out / (name + '.log')}")
         print(f"{name}: rejected by {witness}", flush=True)
     else:
