@@ -55,16 +55,25 @@ else:
             return sum((((c >> shift & mask)*(15-alpha) +
                          (tint >> shift & mask)*alpha + 7)//15) << shift
                        for shift,mask in ((11,31),(5,63),(0,31)))
-        beam_colors={mix(0x29a9,tint,alpha)
-                     for tint in (0x47fe,0xf81f) for alpha in range(1,5)}
+        palettes=((0x29a9,0x41cd,0x8b78),  # #129 control
+                  (0x2123,0x4207,0xc649),
+                  (0x3105,0x51e7,0xd50d),
+                  (0x1968,0x324c,0x6e59))
+        beams={wall: {mix(wall,tint,alpha) for tint in (0x47fe,0xf81f)
+                      for alpha in range(1,7)} - {wall}
+               for wall,_,_ in palettes}
         interior=[]
         wall_beams=[]
         height=receipt['height']
         for row in frames:
             with Image.open(root / row['frame']) as source:
                 image=source.convert('RGB')
-                solid=(all(rgb565(image,x,0)==0x29a9 and rgb565(image,x,98*height//100)==0x41cd
-                           for x in (0,239)) and any(rgb565(image,x,88*height//100)==0x8b78 for x in (116,120,124)))
+                wall=next((wall for wall,floor,trim in palettes
+                           if all(rgb565(image,x,0)==wall and rgb565(image,x,98*height//100)==floor
+                                  for x in (0,239))
+                           and any(rgb565(image,x,88*height//100)==trim for x in (116,120,124))),None)
+                solid=wall is not None
+                beam_colors=beams.get(wall,())
                 detail=image.crop((0,52*height//100,240,52*height//100+1))
                 interior.append((solid,detail.tobytes()))
                 wall_beams.append(sum(rgb565(image,x,38*height//100) in beam_colors

@@ -38,7 +38,7 @@ static void check_attachments(int h)
         for (unsigned t = 0; t < 8; t++) {
             uint32_t phase = (bars[k]*SW_BAR+t*4097) % SW_LOOP;
             observations = 0;
-            sw_scene(phase,h,sw_journey(phase));
+            sw_scene(phase,h,sw_journey(phase),sw_encounter_at(0));
             for (unsigned i = 0; i < observations; i++) {
                 observed_rect a = observed[i];
                 if (a.kind == SW_OBS_FACE && a.x >= 0 && a.xx < 240) {
@@ -82,7 +82,7 @@ static void check_attachments(int h)
             unsigned phase=(leg->start+4*step)*(SW_BAR/4)-(step==2);
             observations=0;
             sw_route route=sw_journey(phase);
-            sw_scene(phase,h,route);
+            sw_scene(phase,h,route,sw_encounter_at(0));
             int x=sw_relative(sw_world_x(sw_ends+link->a),(sw_route){.x=route.x-SW_INSERT});
             observed_rect l = witness(0,SW_OBS_LANDING,x);
             observed_rect first = witness(0,SW_OBS_TREAD,x);
@@ -168,7 +168,7 @@ static uint32_t subway_frame(uint32_t phase, uint32_t seed)
 #ifndef BGIRL_PARENT_SUBWAY
 static void check_geometry(uint32_t phase)
 {
-    sw_scene(phase,graph_h(),sw_journey(phase));
+    sw_scene(phase,graph_h(),sw_journey(phase),sw_encounter_at(0));
     check_light_counts();
     if (sw_geometry.dropped)
         fprintf(stderr,"seed=%u phase=%u dropped=%u height=%u\n",
@@ -259,12 +259,18 @@ static void door_frame(const char *out, uint32_t seed, int large, const char *ki
 }
 
 /* Final RGB565, independent of travel HUD, route flags and thresholds. */
+static uint16_t test_room_color(unsigned ink)
+{
+    sw_route route=sw_journey(subway_ui.distance>>1);
+    return sw_room_colors[sw_encounter_at(sw_room_visit(route,subway_ui.lap)).venue][ink];
+}
+
 static int fully_inside(void)
 {
-    return crossing_pixel(0,0)==0x29a9 && crossing_pixel(239,0)==0x29a9 &&
-           crossing_pixel(0,98)==0x41cd && crossing_pixel(239,98)==0x41cd &&
-           (crossing_pixel(116,88)==0x8b78 || crossing_pixel(120,88)==0x8b78 ||
-            crossing_pixel(124,88)==0x8b78);
+    return crossing_pixel(0,0)==test_room_color(0) && crossing_pixel(239,0)==test_room_color(0) &&
+           crossing_pixel(0,98)==test_room_color(1) && crossing_pixel(239,98)==test_room_color(1) &&
+           (crossing_pixel(116,88)==test_room_color(2) || crossing_pixel(120,88)==test_room_color(2) ||
+            crossing_pixel(124,88)==test_room_color(2));
 }
 
 static int check_door_path(const char *out, uint32_t seed, int large)
@@ -297,7 +303,11 @@ static int check_door_path(const char *out, uint32_t seed, int large)
         for (int x=60; x<180; x++) {
             contact+=crossing_pixel(x,78)==0xfd82;
             jamb+=crossing_pixel(x,44)==0x548f;
-            open+=crossing_pixel(x,44)==0x29a9;
+            for (int y=40;y<=50;y+=2) {
+                int pixel=crossing_pixel(x,y);
+                open+=pixel==test_room_color(0) || pixel==test_room_color(2) ||
+                      pixel==test_room_color(3);
+            }
         }
         if (contact<18 || jamb<4 || open<8 || fully_inside()) {
             fprintf(stderr,"Warehouse portal sill raster failure portal=%u contact=%d jamb=%d open=%d\n",
@@ -332,7 +342,19 @@ static int check_door_wrap(const char *out, uint32_t seed, int large)
     const unsigned phases[]={SW_LOOP-1,0,1};
     uint16_t previous[12][18];
     for (unsigned i=0; i<NELEM(phases); i++) {
-        door_frame(out,seed,large,"wrap",i,phases[i]);
+        subway_seed=seed;
+        subway_ui.active=subway_ui.initialized=1;
+        subway_ui.lap=(i!=0);
+        subway_ui.distance=2*phases[i];
+        BG_SNAPSHOT_STORE(&subway_state,SUB_RUNNING|phases[i]);
+        subway_ui.last_word=SUB_RUNNING|phases[i];
+        ui.force=1;
+        draw_subway();
+        if (out) {
+            char name[64];
+            snprintf(name,sizeof name,"wrap-%x-%d-%02u",seed,large,i);
+            write_ppm(out,"SUBWAY",name);
+        }
         for (int y=0; y<12; y++) for (int x=0; x<18; x++) {
             uint16_t pixel=crossing_pixel(132+x+(i==0),45+y);
             if (i && pixel!=previous[y][x]) {
@@ -342,6 +364,7 @@ static int check_door_wrap(const char *out, uint32_t seed, int large)
             previous[y][x]=pixel;
         }
     }
+    subway_ui.lap=0;
     return 0;
 }
 
@@ -377,7 +400,7 @@ static int check_warehouse_lights(int large)
         warehouse_light_row(phase,beat,38,0,pulse);
         warehouse_light_row(phase,beat|SUB_DROP,38,0,drop);
         int lit=0, boosted=0, pink=0;
-        for (int x=0;x<SW_WIDTH;x++) if (base[x]==0x29a9) {
+        for (int x=0;x<SW_WIDTH;x++) if (base[x]==test_room_color(0)) {
             lit+=low[x]!=base[x];
             boosted+=low[x]!=base[x] && (pulse[x]&31)>(low[x]&31);
             pink+=low[x]!=base[x] && (drop[x]>>11)>(pulse[x]>>11) &&
@@ -392,11 +415,11 @@ static int check_warehouse_lights(int large)
         for (unsigned door=0;door<NELEM(start);door++) {
             int exposed=0, masked=0, leak=0;
             for (phase=start[door];phase<end[door];phase+=SW_BAR/32) {
-                for (int y=36;y<=51;y+=3) {
+                for (int y=34;y<=68;y+=2) {
                     warehouse_light_row(phase,beat|SUB_DROP,y,1,base);
                     warehouse_light_row(phase,beat|SUB_DROP,y,0,drop);
                     for (int x=0;x<SW_WIDTH;x++) {
-                        if (base[x]==0x29a9 && drop[x]!=base[x]) exposed++;
+                        if (base[x]==test_room_color(0) && drop[x]!=base[x]) exposed++;
                         if (base[x]==0x1928) {
                             masked++;
                             leak+=drop[x]!=base[x];
@@ -629,7 +652,7 @@ static void check_relocated_grade(void)
                 int seam=(seam_id==WEST_PIER?708:964)+120-route.x;
                 int street_left=seam_id==WEST_PIER ? 0 : seam;
                 int street_right=seam_id==WEST_PIER ? seam : 240;
-                sw_scene(0,graph_h(),sw_journey(0)); /* cache art and camera */
+                sw_scene(0,graph_h(),sw_journey(0),sw_encounter_at(0)); /* cache art and camera */
                 sw_geometry.count=sw_geometry.attempted=sw_geometry.clipped=sw_geometry.dropped=0;
                 memset(&sw_lighting,0,sizeof sw_lighting);
                 sw_districts(&reach,ends,sw_links,NELEM(sw_links),route,walk & (16u*SW_BAR-1),walk);
@@ -693,7 +716,7 @@ static int check_cutaway(void)
                 int ay=a->floor-route.eye, by=b->floor-route.eye;
                 int left,right;
                 sw_platform_bounds((sw_route){.x=route.x-SW_INSERT},&left,&right);
-                sw_scene(phase,h,route);
+                sw_scene(phase,h,route,sw_encounter_at(0));
                 assert(!sw_geometry.dropped);
                 raster_fixture();
                 level+=route.eye==0;
@@ -1224,6 +1247,7 @@ static int check_route(void)
  * Full route captures do not reset the observer between frames. */
 static void capture_warehouse(const char *out, unsigned seed)
 {
+    unsigned offset=45*SW_BAR;
     for (unsigned large=0; large<2; large++) {
         stage_setup(0); pal(UI_STUDIO_INDEX);
         ui_home_view=HV_SUBWAY;
@@ -1236,23 +1260,86 @@ static void capture_warehouse(const char *out, unsigned seed)
         snprintf(path,sizeof path,"%s/%s-times.csv",out,large?"large":"normal");
         FILE *timing=fopen(path,"w");
         assert(timing);
-        fprintf(timing,"frame,ms,musicBar,routeBar,height\n");
-        for (unsigned ms=0; ms<=122000; ms+=67) {
-            uint32_t phase=(uint64_t)ms*SW_BAR*128u/(4*60000);
+        fprintf(timing,"frame,ms,musicBar,routeBar,height,paint,seed,lap,visit,world,venue,raven,rate\n");
+        for (unsigned ms=0; ms<=130000; ms+=67) {
+            uint32_t phase=offset+(uint64_t)ms*SW_BAR*128u/(4*60000);
             fm1_ms=ms;
             BG_SNAPSHOT_STORE(&subway_state,SUB_RUNNING|(phase&SUB_PHASE_MASK));
             draw_subway();
             assert(subway_ui.distance==2*(phase%SW_LOOP));
+            assert(subway_ui.lap==phase/SW_LOOP);
+            sw_route route=sw_journey(subway_ui.distance>>1);
+            sw_encounter room=sw_encounter_at(sw_room_visit(route,subway_ui.lap));
             assert(subway_graph.paints==prior+1 && !sw_geometry.dropped && !sw_lighting.overflow);
             prior=subway_graph.paints;
             char name[64];
             snprintf(name,sizeof name,"%s-cadence-%04u",large?"large":"normal",frames++);
             write_ppm(out,"SUBWAY",name);
-            fprintf(timing,"SUBWAY_%s.ppm,%u,%.7f,%.7f,%u\n",name,ms,
-                    phase/(double)SW_BAR,subway_ui.distance/(2.*SW_BAR),graph_h());
+            fprintf(timing,"SUBWAY_%s.ppm,%u,%.7f,%.7f,%u,%u,%u,%u,%u,%d,%d,%d,%u\n",name,ms,
+                    phase/(double)SW_BAR,subway_ui.distance/(2.*SW_BAR),graph_h(),
+                    prior,seed,subway_ui.lap,room.visit,route.x,room.venue,room.raven,subway_ui.rate);
         }
         assert(!fclose(timing));
     }
+}
+
+static void check_venues(void)
+{
+    unsigned high=0, attempted=0, clipped=0, rare=0;
+    for (subway_seed=0x100; subway_seed<0x120; subway_seed++) {
+        int last=-1;
+        for (uint32_t visit=0; visit<6; visit++) {
+            sw_encounter room=sw_encounter_at(visit);
+            assert(room.venue!=last);
+            last=room.venue;
+            rare+=room.raven>=0;
+            assert(room.raven==-2 || (room.raven>=0 && room.raven<4));
+            for (int h=102; h<=220; h+=118)
+            for (unsigned part=0; part<2; part++) {
+                uint32_t p=part ? 46*SW_BAR : 0;
+                uint32_t end=part ? SW_LOOP : 18*SW_BAR;
+                for (;p<end;p+=SW_BAR/32) {
+                    subway_graph.word=SUB_RUNNING|p|((p&SW_BAR)?SUB_DROP:0);
+                    sw_scene(p,h,sw_journey(p),room);
+                    assert(!sw_geometry.dropped && !sw_lighting.overflow);
+                    if (sw_geometry.count>high) high=sw_geometry.count;
+                    if (sw_geometry.attempted>attempted) attempted=sw_geometry.attempted;
+                    if (sw_geometry.clipped>clipped) clipped=sw_geometry.clipped;
+                }
+            }
+        }
+        assert(sw_encounter_at(UINT32_MAX).venue!=sw_encounter_at(0).venue);
+        assert(sw_encounter_at(UINT32_MAX).venue!=sw_encounter_at(UINT32_MAX-1).venue);
+    }
+    assert(rare);
+    /* An attachment is visible on the native floor scanline even where
+     * the upper modules are clipped. Isolate the stack from floor trim. */
+    sw_geometry.camera=(ca_fm1_camera){64,256,SW_WIDTH,220,0,0,128,128};
+    sw_geometry.hidden_left=sw_geometry.hidden_right=0;
+    sw_domain(0,SW_WIDTH);
+    sw_geometry.count=0;
+    const uint8_t ink[]={0,SW_ROOM_TRIM};
+    sw_sound_system(120,SW_ACID,0,ink);
+    assert(sw_geometry.count && sw_geometry.stroke[0].y1==sw_screen_y(SW_EMITTER_Y));
+    sw_geometry.count=0;
+    const cfa_mount_slot *slot=&sw_slot_venue_flyer_0;
+    sw_cast cast={0,0,SW_LIGHT};
+    ca_fm1_mount_pose wall={20,0,1};
+    ca_fm1_rect face={0,22,127,67};
+    sw_draw_poster(wall,face,50,34,slot,cast,SW_SHADOW);
+    assert(sw_geometry.count==slot->variants[0]->count+1);
+    sw_geometry.count=0;
+    face.right=74; /* Intersects the frame but cannot support its badge. */
+    sw_draw_poster(wall,face,50,34,slot,cast,SW_SHADOW);
+    assert(sw_geometry.count==1);
+    sw_geometry.count=0;
+    face.right=127;
+    cast.variant=slot->count; /* No recipe exists for this variant. */
+    sw_draw_poster(wall,face,50,34,slot,cast,SW_SHADOW);
+    assert(sw_geometry.count==1);
+    assert(sw_room_visit(sw_journey(SW_LOOP-1),0)==sw_room_visit(sw_journey(0),1));
+    printf("Venue sweep: attempts=%u accepted=%u clipped=%u dropped=0 wash overflow=0 rare=%u\n",
+           attempted,high,clipped,rare);
 }
 
 int main(int argc, char **argv)
@@ -1263,6 +1350,10 @@ int main(int argc, char **argv)
     check_attachments(102);
 #endif
     assert(argc == 2);
+    if (getenv("BGIRL_NATIVE_VENUE_ORACLE")) {
+        check_venues();
+        return 0;
+    }
     const char *cadence=getenv("BGIRL_NATIVE_WAREHOUSE_CADENCE");
     if (cadence) {
         capture_warehouse(argv[1],strtoul(cadence,NULL,0));

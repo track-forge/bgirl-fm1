@@ -868,6 +868,9 @@ EXPORT uint32_t web_bgirl_crew_info(uint32_t field)
     case 30:return subway_ui.distance;
     case 31:return subway_ui.rate;
     case 32:return song.g[G_BPM];
+    case 33:return subway_ui.lap;
+    case 34:return sw_journey(subway_ui.distance >> 1).x;
+    case 35:return sw_room_visit(sw_journey(subway_ui.distance >> 1),subway_ui.lap);
     default:return 0;
     }
 }

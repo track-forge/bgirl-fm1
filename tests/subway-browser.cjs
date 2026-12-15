@@ -11,7 +11,8 @@ const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
 // Quarter-bar authored leg schedule (docs/ui/SUBWAY_ART_RUNBOOK.md).
 const warehouse = process.env.BGIRL_SUBWAY_PARENT !== '1';
 const routeBars = warehouse ? 48 : 32;
-const captureBars = warehouse ? 65.2 : 32.6;
+const venueVisits = process.env.BGIRL_SUBWAY_VENUE_VISITS === '1';
+const captureBars = warehouse ? (venueVisits ? 113.3 : 65.2) : 32.6;
 const legacyLegs = [[.25,.75,'door-in'],[1.25,1.75,'door-out'],[2,4,'stairs-down'],
   [12,14,'stairs-up'],[14.5,15.5,'over-to-street'],[16.5,17.5,'over-to-waterfront'],
   [18,20,'waterfront-down'],[28,30,'street-up']];
@@ -33,7 +34,7 @@ const distribution = samples => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(({seed,matched}) => {
+    await page.addInitScript(({seed,matched,venueVisits}) => {
       const AW = AudioWorkletNode;
       window.AudioWorkletNode = class extends AW {
         constructor(...args) {
@@ -58,18 +59,19 @@ const distribution = samples => {
           window.paintTimes.push(performance.now());
         const result = put.apply(this,args);
         if (this.canvas.id === 'screen' && window.lcdRecording && window.lcdMeta) {
-          const [playing,phase,paint,y,h,distance,rate,bpm] = window.lcdMeta;
+          const [playing,phase,paint,y,h,distance,rate,bpm,lap,world,visit] = window.lcdMeta;
           if (playing && h && window.lcdRecording.at(-1)?.paint !== paint) {
             const lcd = window.lcdCrop ||= document.createElement('canvas');
             if (lcd.width !== 240 || lcd.height !== h) { lcd.width=240; lcd.height=h; }
             lcd.getContext('2d').drawImage(this.canvas,0,y,240,h,0,0,240,h);
             window.lcdRecording.push({phase:(phase&0x3fffff)/65536,paint,route:distance/131072,
-              rate,bpm,ms:performance.now(),png:lcd.toDataURL().split(',')[1]});
+              rate,bpm,lap,world,visit,ms:performance.now(),
+              full:venueVisits ? this.canvas.toDataURL().split(',')[1] : undefined,png:lcd.toDataURL().split(',')[1]});
           }
         }
         return result;
       };
-    },{seed,matched});
+    },{seed,matched,venueVisits});
     const screen = page.locator('#screen');
     const boot = async () => {
       await page.locator('#go').click();
@@ -186,7 +188,7 @@ const distribution = samples => {
           [12,'warehouse-far'],[16,'live-exit'],
           ...milestones.slice(1).map(([t,name])=>[t+16,name]),[64,'publish-wrap']];
         await page.evaluate(() => { window.paintTimes = []; window.audioLoad = []; });
-        const deadline = Date.now()+170000;
+        const deadline = Date.now()+(venueVisits ? 300000 : 170000);
         const moving = new Set(), captures = new Set();
         const authored = started.length >= 33;
         const crossed = new Set();
@@ -231,9 +233,10 @@ const distribution = samples => {
           });
           const frames = [];
           for (let i=0;i<n;i+=40) {
-            for (const {png,...row} of await page.evaluate(i => window.lcdReceipt.slice(i,i+40),i)) {
+            for (const {png,full,...row} of await page.evaluate(i => window.lcdReceipt.slice(i,i+40),i)) {
               row.frame = `${String(frames.length).padStart(4,'0')}.png`;
               fs.writeFileSync(`${dir}/${row.frame}`,Buffer.from(png,'base64'));
+              if (full) fs.writeFileSync(`${dir}/full-${row.frame}`,Buffer.from(full,'base64'));
               frames.push(row);
             }
           }
@@ -244,6 +247,14 @@ const distribution = samples => {
             if (frame.phase+32<last) turn++;
             last=frame.phase;
             frame.musicBar=last+64*turn;
+          }
+          if (venueVisits) {
+            for (const visit of [1,2]) {
+              const before = frames.filter(f=>f.lap===visit-1 && f.visit===visit && f.route>47);
+              const during = frames.filter(f=>f.lap===visit && f.route<17.25);
+              assert.ok(before.length && during.length>100 && during.every(f=>f.visit===visit),
+                `Visit ${visit} did not stay stable across the west fold and east exit`);
+            }
           }
           const missed = frames.slice(1).reduce((n,f,i)=>n+Math.max(0,f.paint-frames[i].paint-1),0);
           fs.writeFileSync(`${dir}/receipt.json`,JSON.stringify({version:warehouse?3:2,seed,width:240,height:h,layout:large?'large':'normal',

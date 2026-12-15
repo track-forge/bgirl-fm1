@@ -15,4 +15,4 @@ for worklet in args.copy.rglob('worklet.js'):
     marker = 'transfer.push(msg.fb.buffer);'
     assert source.count(marker) == 1, worklet
     worklet.write_text(source.replace(marker, marker +
-        '\n        msg.lcd = [6,26,27,28,29,30,31,32].map(i=>ex.web_bgirl_crew_info(i));'))
+        '\n        msg.lcd = [6,26,27,28,29,30,31,32,33,34,35].map(i=>ex.web_bgirl_crew_info(i));'))

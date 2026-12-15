@@ -25,8 +25,8 @@
     "viewBox": "0 0 98 36"
   },
   "assets/subway/catalog.json": {
-    "bytes": 5335,
-    "sha256": "01c770f9f67698a13b4d71491b01e4b999c8229bf53dc1021496304991bde0a5"
+    "bytes": 31964,
+    "sha256": "a994d2d4a71c17c0726fa62fe7de3d82e149baa2cd0ebd9c38c4522f0f6fe0b1"
   },
   "assets/subway/column.cart.json": {
     "bytes": 305,
@@ -145,8 +145,8 @@
     "sha256": "1836e08639c06b1037939dcae4092754712ea60f79f53060ef23dbd5c7daede8"
   },
   "assets/subway/pieces.json": {
-    "bytes": 10482,
-    "sha256": "d3d780b199607799e42fe8f226b34283e0ed89a40cc56d14f1a5146bd304ab52"
+    "bytes": 27866,
+    "sha256": "48e30a2cfc707013521efcab1e4fa816796140e87016b9defab6eada27f8f9e4"
   },
   "assets/subway/pier.cart.json": {
     "bytes": 217,
@@ -301,6 +301,150 @@
     "sha256": "079e01a6c7bf19fa7eee8846cc2c0c30a1d7759a011c50110ffa6b4240882981",
     "viewBox": "0 0 64 94"
   },
+  "assets/subway/venue_abstract.cart.json": {
+    "bytes": 263,
+    "sha256": "e0d4ba98bdd5071eccd6b17192ec7a6db3c25662ebea2ec7072ba919d082175d"
+  },
+  "assets/subway/venue_abstract.recipe.json": {
+    "bytes": 156,
+    "sha256": "168ea53214638911a461b1e15927929bda1de5449b27fbea2cd0af543b619768"
+  },
+  "assets/subway/venue_abstract.svg": {
+    "bytes": 203,
+    "sha256": "f21c71e64b2ca677e3e899505a6b312ce951b7d5c8d7afcb9e95192e42188662"
+  },
+  "assets/subway/venue_acid.cart.json": {
+    "bytes": 389,
+    "sha256": "eef26c9e1d3898c93f40629bb32cffe57d32ad27b54b52dfcb3717b8425ab686"
+  },
+  "assets/subway/venue_acid.recipe.json": {
+    "bytes": 197,
+    "sha256": "f6431947bf5110aa5ccab00108733290646379dcfe9226fcb5d76333e5e5430d"
+  },
+  "assets/subway/venue_acid.svg": {
+    "bytes": 315,
+    "sha256": "f36b9b321f569e079a2c21d60289684b3ad4655e3327f91642e741536132d83c"
+  },
+  "assets/subway/venue_cassette.cart.json": {
+    "bytes": 276,
+    "sha256": "2a48256b67c100b121b3097167eae6c91a07cd995c7cfae801227440aac358fb"
+  },
+  "assets/subway/venue_cassette.recipe.json": {
+    "bytes": 197,
+    "sha256": "949a274f3a3c2581bbdbe280432028721145a423fb7e0400c9657060e3c1ed02"
+  },
+  "assets/subway/venue_cassette.svg": {
+    "bytes": 216,
+    "sha256": "6e6b9a90daba877eb421013fc06201f740e139d1b51b13cd57916b91611159a2"
+  },
+  "assets/subway/venue_crate.cart.json": {
+    "bytes": 318,
+    "sha256": "92e79b9337cd66528987493d9f616bd8bfc923c6755b4fc324be5bf69b2764b8"
+  },
+  "assets/subway/venue_crate.recipe.json": {
+    "bytes": 153,
+    "sha256": "d2369a42778c7b26d601c421ab7e86f667602aafd57a6c9411c14b7c1f4c5370"
+  },
+  "assets/subway/venue_crate.svg": {
+    "bytes": 251,
+    "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+  },
+  "assets/subway/venue_crownfly.cart.json": {
+    "bytes": 218,
+    "sha256": "9262ef4d20d4bcf05f2bc8391deca152c7bd0a732c7b1b8e2f6f379400ede64d"
+  },
+  "assets/subway/venue_crownfly.recipe.json": {
+    "bytes": 196,
+    "sha256": "f94dbd2be216afdffd9ff91ff0d2880d428d33a367c176c6c3726a225b85015a"
+  },
+  "assets/subway/venue_crownfly.svg": {
+    "bytes": 165,
+    "sha256": "72d3363c485c9342b17ba07780518b26fa0b61e4ff92c20a251fd200d7f4f9f4"
+  },
+  "assets/subway/venue_horn.cart.json": {
+    "bytes": 343,
+    "sha256": "1f641dfafbffa81ebc5a2fa207690d848d31d9fa7214de38d035aec7cdbe6c83"
+  },
+  "assets/subway/venue_horn.recipe.json": {
+    "bytes": 235,
+    "sha256": "9e95d87d9be65a3c38f204f6bc6ac64b4c034f2b9b90265403913918511e99ab"
+  },
+  "assets/subway/venue_horn.svg": {
+    "bytes": 276,
+    "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+  },
+  "assets/subway/venue_mid.cart.json": {
+    "bytes": 381,
+    "sha256": "f06dbf3dd5f45a9c65d383cb038989a215d50c58ccc336bed8a330ebf2a557e5"
+  },
+  "assets/subway/venue_mid.recipe.json": {
+    "bytes": 173,
+    "sha256": "4b8eedc8bb37e0a419e817a0eac9360f5a2b31df487bb7c7cc9bfe19f5a302f9"
+  },
+  "assets/subway/venue_mid.svg": {
+    "bytes": 307,
+    "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+  },
+  "assets/subway/venue_pirate.cart.json": {
+    "bytes": 385,
+    "sha256": "8f1c5d553b036502ace6e3a246d7fea5bd0b5b4fadd234b0ecc59879d6dc9340"
+  },
+  "assets/subway/venue_pirate.recipe.json": {
+    "bytes": 177,
+    "sha256": "54aef221ff441a98f418cf018ff83cc28b8a55184bd0f421625570a04dd6e4af"
+  },
+  "assets/subway/venue_pirate.svg": {
+    "bytes": 311,
+    "sha256": "dcfe83276abf75908afb4aa5762d455f182de5dae821674696ba5d586e1d0987"
+  },
+  "assets/subway/venue_raven.cart.json": {
+    "bytes": 277,
+    "sha256": "f973cd74281dd18c433c041dbacab73fbf01a08e99ae6598003953ada9d7d1a3"
+  },
+  "assets/subway/venue_raven.recipe.json": {
+    "bytes": 197,
+    "sha256": "f1ac41b51049b27226b5aa581671e9acfdf8b5a0b1f62e0adb61167d05e07041"
+  },
+  "assets/subway/venue_raven.svg": {
+    "bytes": 217,
+    "sha256": "fc9944cf513e01d1a78eb7708cc40373daf985774de11e3fe8c4224d738b2a18"
+  },
+  "assets/subway/venue_steel.cart.json": {
+    "bytes": 327,
+    "sha256": "d7303ca76b2ed2c0ce2da61da840051f5db5268e3a3e78c7cd8ac24f1a7cb007"
+  },
+  "assets/subway/venue_steel.recipe.json": {
+    "bytes": 176,
+    "sha256": "15dc8aa7648d0ee766af9a0693105c1ccb24a8c7c4da8751c5233c38974e9c6c"
+  },
+  "assets/subway/venue_steel.svg": {
+    "bytes": 260,
+    "sha256": "b220c13e3ae8c8f33667030d5467861ca4cdf065b7f6bdd1f389d530ff5d7415"
+  },
+  "assets/subway/venue_sub.cart.json": {
+    "bytes": 318,
+    "sha256": "bab4e8937493c3b1b1df9254d1105531e90dc133769e14fd19ded8a97debc55e"
+  },
+  "assets/subway/venue_sub.recipe.json": {
+    "bytes": 153,
+    "sha256": "3334b0910584ae386eb66ad9ce7dd759ce0f5a1e3ad86b7da912ec929d29415f"
+  },
+  "assets/subway/venue_sub.svg": {
+    "bytes": 251,
+    "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+  },
+  "assets/subway/venue_twin.cart.json": {
+    "bytes": 360,
+    "sha256": "1b7e9dff4bff34796910061bcc516faec7a365ac9d9c1f16af5d25023315099a"
+  },
+  "assets/subway/venue_twin.recipe.json": {
+    "bytes": 279,
+    "sha256": "e736dfafd971e4b197583acf64e29cb673b245249d791ae5593c3cb465c878fd"
+  },
+  "assets/subway/venue_twin.svg": {
+    "bytes": 293,
+    "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
+  },
   "assets/subway/wall.cart.json": {
     "bytes": 244,
     "sha256": "0d26440bdf7056a72947e4d3207881a5f7e17a150978b948e415cc829c9cd24e"
@@ -313,6 +457,66 @@
     "bytes": 184,
     "sha256": "d9ccc76fd12ecf0313135231574fa8ae23ad752c2a2110a6683fd91018573d22",
     "viewBox": "0 0 64 36"
+  },
+  "assets/subway/warehouse/venue-inspection.txt": {
+    "bytes": 655,
+    "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+  },
+  "assets/subway/warehouse/venue-sheet.png": {
+    "bytes": 12521,
+    "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+  },
+  "assets/subway/warehouse/venue_abstract.svg": {
+    "bytes": 203,
+    "sha256": "f21c71e64b2ca677e3e899505a6b312ce951b7d5c8d7afcb9e95192e42188662"
+  },
+  "assets/subway/warehouse/venue_acid.svg": {
+    "bytes": 315,
+    "sha256": "f36b9b321f569e079a2c21d60289684b3ad4655e3327f91642e741536132d83c"
+  },
+  "assets/subway/warehouse/venue_cassette.svg": {
+    "bytes": 216,
+    "sha256": "6e6b9a90daba877eb421013fc06201f740e139d1b51b13cd57916b91611159a2"
+  },
+  "assets/subway/warehouse/venue_crate.svg": {
+    "bytes": 251,
+    "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+  },
+  "assets/subway/warehouse/venue_crownfly.svg": {
+    "bytes": 165,
+    "sha256": "72d3363c485c9342b17ba07780518b26fa0b61e4ff92c20a251fd200d7f4f9f4"
+  },
+  "assets/subway/warehouse/venue_horn.svg": {
+    "bytes": 276,
+    "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+  },
+  "assets/subway/warehouse/venue_kit.py": {
+    "bytes": 3975,
+    "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+  },
+  "assets/subway/warehouse/venue_mid.svg": {
+    "bytes": 307,
+    "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+  },
+  "assets/subway/warehouse/venue_pirate.svg": {
+    "bytes": 311,
+    "sha256": "dcfe83276abf75908afb4aa5762d455f182de5dae821674696ba5d586e1d0987"
+  },
+  "assets/subway/warehouse/venue_raven.svg": {
+    "bytes": 217,
+    "sha256": "fc9944cf513e01d1a78eb7708cc40373daf985774de11e3fe8c4224d738b2a18"
+  },
+  "assets/subway/warehouse/venue_steel.svg": {
+    "bytes": 260,
+    "sha256": "b220c13e3ae8c8f33667030d5467861ca4cdf065b7f6bdd1f389d530ff5d7415"
+  },
+  "assets/subway/warehouse/venue_sub.svg": {
+    "bytes": 251,
+    "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+  },
+  "assets/subway/warehouse/venue_twin.svg": {
+    "bytes": 293,
+    "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
   },
   "assets/subway/waterfront/inspiration.jpg": {
     "bytes": 146565,
@@ -431,8 +635,8 @@
     "sha256": "6d6d6ebcfe0593d516b2615528ac92f3ae08273df74dc1ba6a6ab1c81d7b0770"
   },
   "felucca/firmware/src/subway_art_catalog.h": {
-    "bytes": 954,
-    "sha256": "b160e991ab8f90b3758c040de0eb6edd9d0a8ca05247030736d7da7e32533838"
+    "bytes": 3404,
+    "sha256": "5d12c7badd1d0ba60f53c93cbaeec95fd385e72aac4c10e08151560834a36363"
   },
   "felucca/firmware/src/subway_art_column.h": {
     "bytes": 405,
@@ -461,6 +665,54 @@
   "felucca/firmware/src/subway_art_stair.h": {
     "bytes": 369,
     "sha256": "f68b00537cb6df07c89bf7e34e2ee0ae5a880bf128bd3aff0b0534a9dd5734d6"
+  },
+  "felucca/firmware/src/subway_art_venue_abstract.h": {
+    "bytes": 498,
+    "sha256": "1066f2ae8a111e2508bb7f4775800e023a240f440f71df7f8b02a38d82c149da"
+  },
+  "felucca/firmware/src/subway_art_venue_acid.h": {
+    "bytes": 533,
+    "sha256": "4f06d6643acc6eee7b154570640971ad38e6597e54aff0b6e590afea2c2699d6"
+  },
+  "felucca/firmware/src/subway_art_venue_cassette.h": {
+    "bytes": 553,
+    "sha256": "76705f00cacc42c179448b8b5f7ecb8699e811c9bc430324021d0e885a889bab"
+  },
+  "felucca/firmware/src/subway_art_venue_crate.h": {
+    "bytes": 480,
+    "sha256": "68f679bee36dd12871925e40f6b4f57ad0d89a65599896679a4467683b112bb0"
+  },
+  "felucca/firmware/src/subway_art_venue_crownfly.h": {
+    "bytes": 552,
+    "sha256": "3e5035e6fb519f4fc39ec6aec65917e5978d9728d610c7d177c81e18ecd4811f"
+  },
+  "felucca/firmware/src/subway_art_venue_horn.h": {
+    "bytes": 585,
+    "sha256": "c46e00f71b16042fbb53b1fd56173b6beb4497e24470436e0004202a411d9297"
+  },
+  "felucca/firmware/src/subway_art_venue_mid.h": {
+    "bytes": 497,
+    "sha256": "26f2e4af613700251b9954f3a7079b34ba4a89019c681ff20f84bda20c476910"
+  },
+  "felucca/firmware/src/subway_art_venue_pirate.h": {
+    "bytes": 516,
+    "sha256": "a38687a5ce857b7480659b20ba8c10fc4830bee891db65442a99823b64ecf0ec"
+  },
+  "felucca/firmware/src/subway_art_venue_raven.h": {
+    "bytes": 538,
+    "sha256": "57e015e1b01782d143f748b1aeacc5379f9d7320e5043b41fb9f95c0be5ea5a3"
+  },
+  "felucca/firmware/src/subway_art_venue_steel.h": {
+    "bytes": 510,
+    "sha256": "9681973e8caa29aa83a134c03c6d69b60815b949bc6ab876959a1f961ad78499"
+  },
+  "felucca/firmware/src/subway_art_venue_sub.h": {
+    "bytes": 470,
+    "sha256": "21344289c170fd8dc3a2ce3d249e1830119935399cf786ee2f46c21a7edf0f43"
+  },
+  "felucca/firmware/src/subway_art_venue_twin.h": {
+    "bytes": 644,
+    "sha256": "035b1dd90b506eb6aa4f4ef41a91280c84ac34b1d20690f91c92f7707e474669"
   },
   "felucca/firmware/src/subway_art_wall.h": {
     "bytes": 366,

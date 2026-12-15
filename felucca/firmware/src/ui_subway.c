@@ -8,6 +8,12 @@
 #include "subway_art_wall.h"
 #include "subway_art_column.h"
 #include "subway_art_catalog.h"
+#include "subway_art_venue_sub.h"
+#include "subway_art_venue_twin.h"
+#include "subway_art_venue_horn.h"
+#include "subway_art_venue_mid.h"
+#include "subway_art_venue_crate.h"
+#include "subway_art_venue_steel.h"
 #include "subway_art_car.h"
 #include "subway_art_pier.h"
 #include "subway_art_skyline.h"
@@ -201,7 +207,7 @@ static sw_validation sw_validate(const sw_endpoint *ends, unsigned n,
 }
 #endif
 enum { SW_MORTAR, SW_BRICK, SW_STEEL, SW_RAIL, SW_LIGHT, SW_TAG,
-       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_ROOM_WALL, SW_ROOM_FLOOR, SW_ROOM_TRIM, SW_LASER, SW_EMITTER, SW_INKS, SW_FILL = 128 };
+       SW_SKY, SW_SHADOW, SW_TILE, SW_TILE_LOW, SW_TILE_JOINT, SW_WATER, SW_GLINT, SW_ROOM_WALL, SW_ROOM_FLOOR, SW_ROOM_TRIM, SW_LASER, SW_EMITTER, SW_ROOM_PAPER, SW_INKS, SW_FILL = 128 };
 typedef struct {
     sw_place place, target;
     uint32_t progress; /* Q16 along the directed leg; zero on a landing. */
@@ -215,7 +221,7 @@ static struct {
     uint32_t word, seed, variant, ms, paints, notice;
 } subway_graph;
 static struct {
-    uint32_t last_word, distance, changed_ms;
+    uint32_t last_word, distance, changed_ms, lap;
     uint8_t active, initialized, overlay, entry;
     uint8_t rate;
 } subway_ui = {.rate = 1};
@@ -226,6 +232,8 @@ static void subway_observe(uint32_t word)
 {
     if (!subway_ui.initialized) {
         subway_ui.distance = ((word & SUB_PHASE_MASK) * 2u) % SW_DISTANCE_PERIOD;
+        /* Initial placement does not imply any prior visits. */
+        subway_ui.lap = 0;
         subway_ui.initialized = 1;
     } else if (subway_ui.active && (subway_ui.last_word & SUB_RUNNING) &&
                !((word ^ subway_ui.last_word) & SUB_EPOCH_MASK)) {
@@ -233,7 +241,11 @@ static void subway_observe(uint32_t word)
          * reset, not a forward wrap; all distances are in half-Q16 units. */
         uint32_t delta = (word - subway_ui.last_word) & SUB_PHASE_MASK;
         uint32_t moved = delta << subway_ui.rate;
-        uint32_t next = (subway_ui.distance + moved) % SW_DISTANCE_PERIOD;
+        /* Phase has 22 bits, and the largest shift is two: the sum
+         * safely fits uint32_t even across several visual periods. */
+        uint32_t total = subway_ui.distance + moved;
+        uint32_t next = total % SW_DISTANCE_PERIOD;
+        subway_ui.lap += total / SW_DISTANCE_PERIOD;
         for (unsigned i = 0; i < NELEM(sw_legs); i++) {
             uint32_t arrival = (SW_BAR/2)*sw_legs[i].end;
             uint32_t since = (next + SW_DISTANCE_PERIOD - arrival) % SW_DISTANCE_PERIOD;
@@ -460,11 +472,11 @@ static void sw_observe_rect(int kind, int id, int x, int y, int xx, int yy);
 #endif
 
 static void sw_draw_poster(ca_fm1_mount_pose parent, ca_fm1_rect face,
-                           int local_x, int local_y, const cfa_mount_slot *slot, sw_cast cast)
+                           int local_x, int local_y, const cfa_mount_slot *slot, sw_cast cast, uint8_t paper)
 {
     const int8_t *f = slot->mount->frame;
     const uint8_t inks[] = {0,cast.accent,SW_STEEL,SW_RAIL};
-    const cfa_recipe *recipe = slot->variants[cast.variant];
+    const cfa_recipe *recipe = cast.variant < slot->count ? slot->variants[cast.variant] : NULL;
     face = ca_fm1_mount_rect(parent,face);
     ca_fm1_mount_pose anchor = {parent.x+local_x*parent.scale,
                                parent.y+local_y*parent.scale,parent.scale};
@@ -473,10 +485,10 @@ static void sw_draw_poster(ca_fm1_mount_pose parent, ca_fm1_rect face,
     if (clip.left > clip.right || clip.top > clip.bottom) return;
     SW_OBSERVE(SW_OBS_FACE,parent.x,face.left,face.top,face.right,face.bottom);
     SW_OBSERVE(SW_OBS_FRAME,parent.x,frame.left,frame.top,frame.right,frame.bottom);
-    sw_fill(clip.left,clip.top,clip.right,clip.bottom,SW_SHADOW);
+    sw_fill(clip.left,clip.top,clip.right,clip.bottom,paper);
     /* This profile accepts only fully contained recipes offline. Reject
      * a partially covered recipe at replay rather than painting off-face. */
-    if (clip.left != frame.left || clip.right != frame.right ||
+    if (!recipe || clip.left != frame.left || clip.right != frame.right ||
         clip.top != frame.top || clip.bottom != frame.bottom) return;
     for (unsigned i = 0; i < recipe->count; i++) {
         const uint8_t *line = recipe->segments[i];
@@ -510,7 +522,7 @@ static void sw_platform(uint32_t phase, uint32_t train_phase, int y)
             sw_fill(face.left,face.top,face.right,face.bottom,SW_STEEL);
             sw_draw_poster((ca_fm1_mount_pose){x,y,1},sw_face_platform,
                            sw_anchor_platform_x,sw_anchor_platform_y,
-                           &sw_slot_platform,sw_posters.platform);
+                           &sw_slot_platform,sw_posters.platform,SW_SHADOW);
         } else {
             sw_line(x+32,y+10,x+32,y+22,SW_TILE_JOINT);
             sw_line(x,y+23,x+63,y+23,SW_TILE_JOINT);
@@ -599,7 +611,7 @@ static void sw_storefront(ca_fm1_mount_pose bay, unsigned mounted, uint32_t deta
         ca_fm1_rect face = ca_fm1_mount_rect(bay,sw_face_street);
         sw_fill(face.left,face.top,face.right,face.bottom,SW_BRICK);
         sw_draw_poster(bay,sw_face_street,sw_anchor_street_x,sw_anchor_street_y,
-                       &sw_slot_street,sw_posters.street);
+                       &sw_slot_street,sw_posters.street,SW_SHADOW);
     } else if (!room) {
         sw_fill(x+12,y+roof+6,x+24,y+roof+13,SW_RAIL);
         sw_fill(x+42,y+roof+6,x+51,y+roof+13,SW_RAIL);
@@ -811,10 +823,29 @@ typedef struct {
     int center, depth, visible, exit, width, trim;
 } sw_portal;
 
+static int sw_west_approach(sw_route route)
+{
+    return route.x>SW_ROUTE_WORLD-SW_WIDTH/2;
+}
+
+static int sw_room_world(sw_route route)
+{
+    return route.x-(sw_west_approach(route) ? SW_ROUTE_WORLD : 0);
+}
+
+static uint32_t sw_room_visit(sw_route route, uint32_t lap)
+{
+    /* West aperture previews the incoming cast even before phase zero. */
+#ifdef BGIRL_SUBWAY_VENUE_LATE_CONTROL
+    return lap;
+#else
+    return lap+sw_west_approach(route);
+#endif
+}
+
 static sw_portal sw_warehouse_portal(sw_route route)
 {
-    int world=route.x;
-    if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;
+    int world=sw_room_world(route);
     const sw_endpoint *entry=sw_ends+STREET_DOOR;
     const sw_endpoint *exit=sw_ends+STREET_DOOR_OUT;
     int east=world>=(entry->bay+exit->bay)/2;
@@ -837,17 +868,73 @@ static int sw_deck(int base, uint32_t cast)
 static int sw_fan_disabled, sw_emitter_disabled;
 #endif
 
-static void sw_warehouse(sw_route route, int left, int right)
+enum { SW_ACID, SW_DUB, SW_CHROME, SW_VENUES };
+    static const uint16_t sw_room_colors[SW_VENUES][4] = {
+        {0x2123,0x4207,0xc649,0x31a3}, /* acid yellow / soot */
+        {0x3105,0x51e7,0xd50d,0x3945}, /* amber / walnut */
+        {0x1968,0x324c,0x6e59,0x220a}, /* cyan / steel */
+    };
+
+
+typedef struct { uint32_t visit; int venue, raven; } sw_encounter;
+
+static uint32_t sw_venue_hash(uint32_t visit, int bay, uint32_t purpose)
 {
-    int world=route.x;
-    if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;
+    return sw_hash(subway_seed ^ sw_hash(visit,SW_INTERIOR,purpose),SW_INTERIOR,bay);
+}
+
+static sw_encounter sw_encounter_at(uint32_t visit)
+{
+    /* A seed-selected permutation, not a random walk: every three visits
+     * feature all venues. UINT32_MAX bridges phase 2 to phase 0 on rollover. */
+    unsigned order=sw_venue_hash(0,0,11);
+    unsigned phase=visit==UINT32_MAX ? 1 : visit%SW_VENUES;
+#ifdef BGIRL_SUBWAY_VENUE_REPEAT_CONTROL
+    phase=0;
+#endif
+    int venue=(order%3 + (order&8 ? phase : 2*phase))%SW_VENUES;
+    uint32_t rare=sw_venue_hash(visit,0,73);
+    return (sw_encounter){visit,venue,(rare&31)==0 ? (int)((rare>>5)&3) : -2};
+}
+
+enum { SUB, TWIN, HORN, MID, CRATE, STACK_END };
+static const struct { const cfa_recipe *recipe; uint8_t w,h; } sw_modules[] = {
+    {&sw_venue_sub_recipe,40,13}, {&sw_venue_twin_recipe,32,15},
+    {&sw_venue_horn_recipe,24,9}, {&sw_venue_mid_recipe,26,12}, {&sw_venue_crate_recipe,32,10},
+};
+static const uint8_t sw_stacks[SW_VENUES][2][4] = {
+    {{SUB,MID,STACK_END}, {SUB,TWIN,STACK_END}},
+    {{SUB,TWIN,MID,HORN}, {SUB,CRATE,MID,HORN}},
+    {{CRATE,HORN,STACK_END}, {SUB,HORN,STACK_END}},
+};
+
+static void sw_sound_system(int center, int venue, int bay, const uint8_t *structure)
+{
+    int y=SW_EMITTER_Y;
+#ifdef BGIRL_SUBWAY_VENUE_FLOAT_CONTROL
+    y-=4;
+#endif
+    const uint8_t *modules=sw_stacks[venue][(unsigned)bay&1u];
+    for (unsigned i=0; i<4 && modules[i]!=STACK_END; i++) {
+        unsigned kind=modules[i];
+        int x=center-sw_modules[kind].w/2, bottom=y;
+        y-=sw_modules[kind].h;
+        if (x+sw_modules[kind].w<sw_geometry.left || x>=sw_geometry.right) continue;
+        sw_fill(x,y,x+sw_modules[kind].w,bottom,SW_SHADOW);
+        sw_art(sw_modules[kind].recipe,x,y,1,structure);
+    }
+}
+
+static void sw_warehouse(sw_route route, int left, int right, sw_encounter room)
+{
+    int world=sw_room_world(route);
     sw_geometry.left=left;
     sw_geometry.right=right;
     sw_fill(left,0,right-1,100,SW_ROOM_WALL);
     sw_fill(left,69,right-1,100,SW_ROOM_FLOOR);
     sw_line(left,78,right-1,78,SW_ROOM_TRIM);
     sw_line(left,88,right-1,88,SW_ROOM_TRIM);
-    const uint8_t structure[4]={0,SW_ROOM_TRIM}, neon[]={0,SW_LIGHT,SW_LIGHT,SW_LIGHT};
+    const uint8_t structure[4]={0,SW_ROOM_TRIM};
     for (int x=((SW_WIDTH/2-world+640)&63)-64; x<right; x+=64)
         if (x+64>=left)
             sw_art(&sw_warehouse_truss_recipe,x,12,1,structure);
@@ -879,21 +966,22 @@ static void sw_warehouse(sw_route route, int left, int right)
     for (int cell=-1; cell<=5; cell++) {
         int base=SW_WIDTH/2-world+128*cell;
         if (base+151<left || base-20>=right) continue;
-        int emitter=sw_deck(base,sw_hash(subway_seed,SW_INTERIOR,cell))+18;
+        int emitter=sw_deck(base,sw_venue_hash(room.visit,cell,23))+18;
         if (emitter+40<left || emitter-40>=right) continue;
         for (int ray=-12; ray<=12; ray+=12)
             sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);
     }
     for (int cell=-1; cell<=5; cell++) {
-        uint32_t cast=sw_hash(subway_seed,SW_INTERIOR,cell);
+        uint32_t cast=sw_venue_hash(room.visit,cell,23);
         int base=SW_WIDTH/2-world+128*cell, lamp=base+57;
         if (base+128<left || base>=right) continue;
         sw_line(lamp,20,lamp,SW_LENS_TOP,SW_ROOM_TRIM);
         sw_fill(lamp-6,SW_LENS_TOP,lamp+6,SW_LENS_BOTTOM,drop?SW_TAG:SW_LIGHT);
-        int stack=base+((cast&16) ? 73+((cast>>8)&7) : 4+(cast&15));
+        int stack=base+((cast&16) ? 97+((cast>>8)&7) : 24+(cast&7));
         int deck=sw_deck(base,cast);
-        sw_fill(stack,42,stack+23,77,SW_SHADOW);
-        sw_art(&sw_warehouse_speaker_recipe,stack,42,1,structure);
+        sw_sound_system(stack,room.venue,cell,structure);
+        if (room.venue==SW_CHROME)
+            sw_art(&sw_venue_steel_recipe,base+50,51,1,structure);
         sw_fill(deck,60,deck+37,77,SW_SHADOW);
         sw_line(deck,60,deck+37,60,SW_ROOM_TRIM);
         sw_fill(deck+13,59,deck+23,63,SW_ROOM_TRIM);
@@ -903,14 +991,24 @@ static void sw_warehouse(sw_route route, int left, int right)
         if (!sw_emitter_disabled)
 #endif
         sw_fill(deck+16,76,deck+20,SW_EMITTER_Y,SW_EMITTER);
-        const cfa_recipe *motif=sw_slot_street.variants[(cast>>12)%3];
-        sw_art(motif,deck+6,39,1,neon);
+        static const cfa_mount_slot *const flyers[] = {
+            &sw_slot_venue_flyer_0, &sw_slot_venue_flyer_1, &sw_slot_venue_flyer_2
+        };
+        uint32_t flyer=sw_venue_hash(room.visit,cell,41);
+        int raven=cell==room.raven;
+        int variant=raven ? 1 : room.venue==SW_CHROME ? 0 : room.venue==SW_ACID ?
+                    (flyer&3)==0 : flyer&1;
+        sw_draw_poster((ca_fm1_mount_pose){base,0,1},sw_face_venue_flyer_0,
+                       deck-base+4+(int)((flyer>>4)&3),34+(int)((flyer>>6)&7),
+                       flyers[raven ? SW_CHROME : room.venue],
+                       (sw_cast){cell,variant,(flyer&256) ? SW_ROOM_TRIM : SW_LIGHT},
+                       flyer&512 ? SW_SHADOW : SW_ROOM_PAPER);
     }
     sw_geometry.left=0;
     sw_geometry.right=SW_WIDTH;
 }
 
-static void sw_portal_paint(sw_portal p)
+static void sw_portal_paint(sw_portal p, sw_encounter room)
 {
     int near=clamp(p.depth,0,32);
     /* Exit width and trim differ; the sill remains on the street chord
@@ -931,7 +1029,7 @@ static void sw_portal_paint(sw_portal p)
 #endif
     int l=clamp(left,0,SW_WIDTH), r=clamp(right+1,0,SW_WIDTH);
     if (l>=r) return;
-    sw_warehouse(p.route,l,r);
+    sw_warehouse(p.route,l,r,room);
     /* Mask room top and bottom, including its wash. Cheeks remain opaque. */
     sw_fill(left-p.trim,0,right+p.trim,top,SW_SHADOW);
     sw_fill(left-p.trim,bottom,right+p.trim,100,SW_MORTAR);
@@ -1063,7 +1161,7 @@ static void sw_grade_gate(const sw_endpoint *a, const sw_endpoint *b,
         sw_pier_gate(x,y,link->cover,(a->top>b->top ? a->top : b->top));
 }
 
-static void sw_scene(uint32_t phase, int h, sw_route route)
+static void sw_scene(uint32_t phase, int h, sw_route route, sw_encounter room)
 {
     if (!sw_posters.ready || sw_posters.seed != subway_seed) {
         sw_posters.seed = subway_seed;
@@ -1084,7 +1182,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
     int near=clamp(portal.depth,0,32);
     int half=portal.width/2+near*5;
     if (portal.depth>=32 || (near>=22 && portal.center-half<=0 && portal.center+half>=SW_WIDTH-1)) {
-        sw_warehouse(route,0,SW_WIDTH);
+        sw_warehouse(route,0,SW_WIDTH,room);
         return;
     }
     /* At x<512 in the east wing the aperture is already full. */
@@ -1099,7 +1197,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
         if (l==0 || r==SW_WIDTH) {
             sw_upper(SW_STREET,local,walk,eye,l==0?r:0,l==0?SW_WIDTH:l);
             sw_domain(0,SW_WIDTH);
-            sw_portal_paint(portal);
+            sw_portal_paint(portal,room);
             return;
         }
         sw_geometry.hidden_left=l;
@@ -1128,7 +1226,7 @@ static void sw_scene(uint32_t phase, int h, sw_route route)
             sw_grade_gate(a,b,link,route);
     }
     sw_geometry.hidden_left=sw_geometry.hidden_right=0;
-    if (portal.visible) sw_portal_paint(portal);
+    if (portal.visible) sw_portal_paint(portal,room);
 }
 
 /* Put the 5/6/5 channels in separate ten-bit lanes. A weighted sum
@@ -1233,7 +1331,8 @@ static void draw_subway(void)
     subway_graph.paints++;
     uint32_t phase = subway_ui.distance >> 1;
     sw_route route = sw_journey(phase);
-    sw_scene(phase,h,route);
+    sw_encounter room=sw_encounter_at(sw_room_visit(route,subway_ui.lap));
+    sw_scene(phase,h,route,room);
 
     int beat = (word & 16383u) < 2700u;
     int section = word & SUB_SECTION;
@@ -1242,6 +1341,7 @@ static void draw_subway(void)
     };
     ink[SW_LASER] = T_SUPPORT;
     ink[SW_EMITTER] = T_ACCENT;
+    ink[SW_ROOM_PAPER] = T_BG;
     if (palette != UI_GREY_INDEX && palette != UI_BW_INDEX && bp_luma(T_BG) < 85) {
         ink[SW_MORTAR] = 0x3a8cu;
         ink[SW_BRICK] = 0xd450u;
@@ -1255,9 +1355,10 @@ static void draw_subway(void)
         ink[SW_TILE_LOW] = 0x54f0u;
         ink[SW_TILE_JOINT] = 0x8c48u;
         ink[SW_WATER] = 0x22b0u;
-        ink[SW_ROOM_WALL] = 0x29a9u;
-        ink[SW_ROOM_FLOOR] = 0x41cdu;
-        ink[SW_ROOM_TRIM] = 0x8b78u;
+        ink[SW_ROOM_WALL] = sw_room_colors[room.venue][0];
+        ink[SW_ROOM_FLOOR] = sw_room_colors[room.venue][1];
+        ink[SW_ROOM_TRIM] = sw_room_colors[room.venue][2];
+        ink[SW_ROOM_PAPER] = sw_room_colors[room.venue][3];
         ink[SW_LASER] = word & SUB_DROP ? (beat ? 0xecaf : 0xd40c)
                                       : (beat ? 0xde8b : 0xce09);
         ink[SW_EMITTER] = 0xfed0u;

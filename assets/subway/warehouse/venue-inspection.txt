@@ -1,0 +1,9 @@
+Original offline artwork, GPL-3.0-only. No external image source or paid service.
+Reproduce source and sheet: python3 assets/subway/warehouse/venue_kit.py
+Inspected venue-sheet.png (Python 3.14.5, Pillow 12.1.1) before integration.
+The two scene heights keep cabinet bases on the floor; top modules narrow
+or remain flush against supporting modules. Dub reads as towers, Chrome
+as short angular stands, Acid as wide paired cabinets. Dark paper still
+exposes the motif. Revised the acid diamond to reserve two strokes for
+eyes; all six motifs are distinct even without venue color. This sheet is
+a composition study, not screenshots or human art approval.
