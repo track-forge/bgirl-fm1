@@ -47,7 +47,7 @@ fixtures = {
 
 door_fixtures = {
     "frozen-warehouse": (
-        "int world=route.x;\n    if (world>SW_ROUTE_WORLD-SW_WIDTH/2) world-=SW_ROUTE_WORLD;\n    sw_geometry.left=left;",
+        "int world=sw_room_world(route);\n    sw_geometry.left=left;",
         "int world=32;\n    sw_geometry.left=left;", "Warehouse duration/motion raster failure"),
     "short-warehouse": (
         "sw_fill(left,0,right-1,100,SW_ROOM_WALL);",
