@@ -5,13 +5,9 @@ static const uint8_t sw_venue_horn_segments[][6] = {
     { 0, 1, 0, 9, 0, 0 },
     { 0, 1, 0, 0, 24, 0 },
     { 0, 1, 24, 0, 24, 9 },
-    { 0, 1, 3, 2, 10, 4 },
+    { 0, 1, 5, 2, 10, 4 },
     { 0, 1, 10, 4, 14, 4 },
-    { 0, 1, 14, 4, 21, 2 },
-    { 0, 1, 3, 7, 10, 4 },
-    { 0, 1, 10, 4, 14, 4 },
-    { 0, 1, 14, 4, 21, 7 },
 };
 static const cfa_recipe sw_venue_horn_recipe = {
-    sw_venue_horn_palette, sw_venue_horn_segments, 9
+    sw_venue_horn_palette, sw_venue_horn_segments, 5
 };

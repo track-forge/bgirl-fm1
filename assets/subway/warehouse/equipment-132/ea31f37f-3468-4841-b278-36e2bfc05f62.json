@@ -1,0 +1,66 @@
+{
+  "job_id": "ea31f37f-3468-4841-b278-36e2bfc05f62",
+  "status": "succeeded",
+  "workflow_id": "zimage-turbo",
+  "requested_credits": 1,
+  "provenance": {
+    "hashes": {
+      "import_hash": "627fb93d31c0d9f009503ea4d89313bddd12468e58abbae868e4791c5c37fc30",
+      "api_prompt_hash": "ceb06f08895b6b6fb6a55f8679ee2a00305a608202389431079698bbebb33980",
+      "api_prompt_hash_source": "registry_metadata"
+    },
+    "execution": {
+      "status": "completed",
+      "prompt_id": "f5541d78-ef15-4732-9a15-8c13c088e0a5",
+      "deadline_at": "2026-12-16T11:23:35.570Z",
+      "attempted_at": "2026-12-16T11:20:35.570Z",
+      "completed_at": "2026-12-16T11:22:05.267Z",
+      "binding_digest": null,
+      "resolved_seeds": [
+        {
+          "value": 8634712924854175,
+          "source": "randomized",
+          "node_id": "57:3"
+        }
+      ],
+      "server_identity": "http://host.containers.internal:8188",
+      "execution_policy": {
+        "capped": false,
+        "source": "operator_default",
+        "policy_hash": "a09b3bed61db41aebab89e55e289393f013e452fbc238fa0de93ca4ca11611eb",
+        "operator_max_ms": 1800000,
+        "outer_watchdog_ms": 540000,
+        "recovery_grace_ms": 300000,
+        "declared_timeout_ms": null,
+        "operator_default_ms": 180000,
+        "effective_timeout_ms": 180000
+      },
+      "selection_digest": null,
+      "recovery_deadline_at": "2026-12-16T11:28:35.570Z",
+      "bound_api_prompt_hash": null
+    },
+    "input_compilation": {
+      "version": 2,
+      "compiler": {
+        "kind": "passthrough",
+        "version": 1
+      },
+      "compiled_at": "2026-12-16T11:20:31.413Z",
+      "source_mode": "generation",
+      "workflow_id": "zimage-turbo",
+      "dispatch_hash": "58bb450f302d68fe91a3bbd40a2d8f01d265cdc7fed81917f6cca181eea4a016",
+      "effective_hash": "58bb450f302d68fe91a3bbd40a2d8f01d265cdc7fed81917f6cca181eea4a016",
+      "schema_version": 1,
+      "submitted_hash": "58bb450f302d68fe91a3bbd40a2d8f01d265cdc7fed81917f6cca181eea4a016",
+      "submitted_params": {
+        "size.width": 1024,
+        "prompt.text": "Original modular sound system design concept, UK free party meets Jamaican dub. Strict front elevation on plain white background, flat black vector silhouettes with sparse white contour details. A cohesive arrangement of five distinct speaker cabinets: wide folded horn subwoofer, twin woofer cabinet, flared horn cabinet, single midrange cabinet, square crate speaker. Alongside a compact DJ console with two turntable platters, central mixer and rack amplifier. Bold simple geometric industrial equipment readable at tiny LCD scale, rectangular grounded contact bases. No people, no logos, no lettering, no textures, no clutter, no shading, no perspective. Clear equipment outlines and generous gutters.",
+        "size.height": 1024
+      },
+      "compiled_documents": {},
+      "workflow_version_ref": "e0a0f375-bd33-41f2-ba2c-d0ce6faf8126"
+    },
+    "input_assets": [],
+    "resource_selections": []
+  }
+}

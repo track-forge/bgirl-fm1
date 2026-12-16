@@ -1,0 +1,458 @@
+[
+  {
+    "module": "venue_sub",
+    "source": "concept.jpg",
+    "crop_xywh": [
+      57,
+      675,
+      241,
+      249
+    ],
+    "size": [
+      40,
+      13
+    ],
+    "landmarks": [
+      [
+        [
+          57,
+          675
+        ],
+        [
+          298,
+          675
+        ],
+        [
+          298,
+          924
+        ],
+        [
+          57,
+          924
+        ],
+        [
+          57,
+          675
+        ]
+      ],
+      [
+        [
+          180,
+          680
+        ],
+        [
+          180,
+          920
+        ]
+      ],
+      [
+        [
+          61,
+          796
+        ],
+        [
+          294,
+          796
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      57.99,
+      673.49,
+      240.02,
+      254.52
+    ],
+    "segments": 6
+  },
+  {
+    "module": "venue_twin",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      333,
+      88,
+      353,
+      334
+    ],
+    "size": [
+      32,
+      15
+    ],
+    "landmarks": [
+      [
+        [
+          333,
+          88
+        ],
+        [
+          686,
+          88
+        ],
+        [
+          686,
+          422
+        ],
+        [
+          333,
+          422
+        ],
+        [
+          333,
+          88
+        ]
+      ],
+      [
+        [
+          346,
+          102
+        ],
+        [
+          500,
+          102
+        ]
+      ],
+      [
+        [
+          523,
+          102
+        ],
+        [
+          675,
+          102
+        ]
+      ],
+      [
+        [
+          354,
+          335
+        ],
+        [
+          426,
+          264
+        ],
+        [
+          499,
+          335
+        ],
+        [
+          354,
+          335
+        ]
+      ],
+      [
+        [
+          523,
+          335
+        ],
+        [
+          596,
+          264
+        ],
+        [
+          670,
+          335
+        ],
+        [
+          523,
+          335
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      330.49,
+      85.49,
+      357.52,
+      338.52
+    ],
+    "segments": 12
+  },
+  {
+    "module": "venue_horn",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      110,
+      105,
+      149,
+      108
+    ],
+    "size": [
+      24,
+      9
+    ],
+    "landmarks": [
+      [
+        [
+          110,
+          213
+        ],
+        [
+          110,
+          105
+        ],
+        [
+          259,
+          105
+        ],
+        [
+          259,
+          213
+        ]
+      ],
+      [
+        [
+          140,
+          126
+        ],
+        [
+          169,
+          156
+        ],
+        [
+          194,
+          156
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      109.49,
+      104.49,
+      150.02,
+      109.02
+    ],
+    "segments": 5
+  },
+  {
+    "module": "venue_mid",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      72,
+      424,
+      219,
+      228
+    ],
+    "size": [
+      26,
+      12
+    ],
+    "landmarks": [
+      [
+        [
+          72,
+          424
+        ],
+        [
+          291,
+          424
+        ],
+        [
+          291,
+          652
+        ],
+        [
+          72,
+          652
+        ],
+        [
+          72,
+          424
+        ]
+      ],
+      [
+        [
+          99,
+          546
+        ],
+        [
+          181,
+          463
+        ],
+        [
+          266,
+          546
+        ],
+        [
+          181,
+          631
+        ],
+        [
+          99,
+          546
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      67.99,
+      421.99,
+      225.02,
+      232.02
+    ],
+    "segments": 8
+  },
+  {
+    "module": "venue_crate",
+    "source": "isolation-v3.jpg",
+    "crop_xywh": [
+      380,
+      65,
+      263,
+      118
+    ],
+    "size": [
+      32,
+      10
+    ],
+    "landmarks": [
+      [
+        [
+          380,
+          65
+        ],
+        [
+          643,
+          65
+        ],
+        [
+          643,
+          183
+        ],
+        [
+          380,
+          183
+        ],
+        [
+          380,
+          65
+        ]
+      ],
+      [
+        [
+          512,
+          65
+        ],
+        [
+          512,
+          183
+        ]
+      ],
+      [
+        [
+          382,
+          67
+        ],
+        [
+          448,
+          126
+        ],
+        [
+          507,
+          69
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      379.99,
+      64.99,
+      263.02,
+      118.02
+    ],
+    "segments": 7
+  },
+  {
+    "module": "venue_deck",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      340,
+      734,
+      349,
+      205
+    ],
+    "size": [
+      37,
+      18
+    ],
+    "landmarks": [
+      [
+        [
+          340,
+          734
+        ],
+        [
+          689,
+          734
+        ],
+        [
+          689,
+          939
+        ],
+        [
+          340,
+          939
+        ]
+      ],
+      [
+        [
+          368,
+          815
+        ],
+        [
+          410,
+          799
+        ],
+        [
+          454,
+          815
+        ],
+        [
+          368,
+          815
+        ]
+      ],
+      [
+        [
+          575,
+          815
+        ],
+        [
+          615,
+          800
+        ],
+        [
+          654,
+          815
+        ],
+        [
+          575,
+          815
+        ]
+      ],
+      [
+        [
+          474,
+          786
+        ],
+        [
+          474,
+          867
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      337.99,
+      731.99,
+      353.02,
+      209.02
+    ],
+    "segments": 10
+  }
+]
