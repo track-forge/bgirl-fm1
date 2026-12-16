@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const seed = Number(process.env.BGIRL_VISUAL_SEED || 0x106);
 const out = process.env.BGIRL_SUBWAY_ARTIFACTS || 'local/subway-browser';
-const matched = process.env.BGIRL_SUBWAY_MATCHED === '1';
+const stress = process.env.BGIRL_SUBWAY_STRESS === '1';
+const matched = stress || process.env.BGIRL_SUBWAY_MATCHED === '1';
 const sparse = process.env.BGIRL_SUBWAY_SPARSE === '1';
 const widths = process.env.BGIRL_SUBWAY_DESKTOP_ONLY ? [1300] : [1300,390];
 // Quarter-bar authored leg schedule (docs/ui/SUBWAY_ART_RUNBOOK.md).
@@ -34,7 +35,7 @@ const distribution = samples => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.addInitScript(({seed,matched,venueVisits}) => {
+    await page.addInitScript(({seed,matched,venueVisits,stress}) => {
       const AW = AudioWorkletNode;
       window.AudioWorkletNode = class extends AW {
         constructor(...args) {
@@ -60,18 +61,19 @@ const distribution = samples => {
         const result = put.apply(this,args);
         if (this.canvas.id === 'screen' && window.lcdRecording && window.lcdMeta) {
           const [playing,phase,paint,y,h,distance,rate,bpm,lap,world,visit] = window.lcdMeta;
-          if (playing && h && window.lcdRecording.at(-1)?.paint !== paint) {
+          if ((playing || stress) && h && window.lcdRecording.at(-1)?.paint !== paint) {
             const lcd = window.lcdCrop ||= document.createElement('canvas');
             if (lcd.width !== 240 || lcd.height !== h) { lcd.width=240; lcd.height=h; }
             lcd.getContext('2d').drawImage(this.canvas,0,y,240,h,0,0,240,h);
             window.lcdRecording.push({phase:(phase&0x3fffff)/65536,paint,route:distance/131072,
               rate,bpm,lap,world,visit,ms:performance.now(),
-              full:venueVisits ? this.canvas.toDataURL().split(',')[1] : undefined,png:lcd.toDataURL().split(',')[1]});
+              ...(stress ? {playing,word:phase,y,h} : {}),
+              full:venueVisits || stress ? this.canvas.toDataURL().split(',')[1] : undefined,png:lcd.toDataURL().split(',')[1]});
           }
         }
         return result;
       };
-    },{seed,matched,venueVisits});
+    },{seed,matched,venueVisits,stress});
     const screen = page.locator('#screen');
     const boot = async () => {
       await page.locator('#go').click();
@@ -129,6 +131,11 @@ const distribution = samples => {
     await display(7,2);
     assert.equal((await info())[0],5);
     await tap('ENV'); await tap('HOME');
+    if (stress) {
+      await require('./subway-venue-stress.cjs')({page,info,tap,turn,display,out,seed});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     let viewport;
     for (const large of [0,1]) {
       if (large) await display(2,1);
