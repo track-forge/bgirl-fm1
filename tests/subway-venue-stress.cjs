@@ -126,12 +126,23 @@ module.exports = async ({page,info,tap,turn,display,out,seed}) => {
   // This isolates the epoch change from legitimate old-epoch terminal movement.
   await pause(130);
   await event('epoch-start',async () => {
+    const before = await mark();
     const old = await info();
     assert.ok(old[6] && phase(old)>0);
     await midi(0xfa);
     const reset = await wait('USB START changed epoch',a=>a[6] && epoch(a)!==epoch(old));
     assert.equal(phase(reset),0);
     assert.equal(route(reset),route(old),'epoch must rebase without walking the reset delta');
+    // crew-info can observe the worker before its next frame message
+    // delivers the LCD. Bracket the epoch with a real matching paint, not an
+    // immediate recording-length snapshot or a synthetic frame. Keep this well
+    // inside the USB loss interval: phase/route must still be the reset values.
+    await page.waitForFunction(({before,word,position}) => {
+      const frames = window.lcdRecording;
+      const f = frames.at(-1);
+      return frames.length-1 > before && f.word >>> 25 === word >>> 25 &&
+        f.phase === 0 && f.route === position;
+    }, {before,word:reset[26],position:route(reset)}, {timeout:750});
   });
   // Advance through the receding east portal using external pulses. Keep those
   // paints too; the raster oracle checks continuously through visible clipping.
