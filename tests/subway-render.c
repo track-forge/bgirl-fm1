@@ -525,11 +525,21 @@ static int check_warehouse_attachments(int large, const char *only)
                 int source[SW_WIDTH], count=0;
                 warehouse_paint(phase,SUB_RUNNING,2,1,0);
                 warehouse_paint(phase,SUB_RUNNING,2,0,1);
+                /* The generated deck's bottom contour is at logical Y=77
+                 * (LCD row169), directly behind the emitter. Unlike the old
+                 * procedural deck, disabling the emitter reveals trim, not
+                 * shadow. Locate the five-pixel emitter from its opaque
+                 * upper body, then require the source-derived deck rail,
+                 * top and right edge in the emitter-off final RGB565 paint.
+                 * No cast/geometry telemetry supplies this screen position. */
                 for (int x=42;x<198;x++)
-                    if (warehouse_pixels[1][169][x]==0xfed0 && warehouse_delta(x,169) &&
-                        warehouse_pixels[1][169][x-2]==0xfed0 &&
-                        warehouse_pixels[1][169][x+2]==0xfed0 &&
-                        warehouse_pixels[0][169][x]==0x1928)
+                    if (warehouse_pixels[1][167][x]==0xfed0 && warehouse_delta(x,167) &&
+                        warehouse_pixels[1][167][x-2]==0xfed0 &&
+                        warehouse_pixels[1][167][x+2]==0xfed0 &&
+                        warehouse_pixels[0][167][x]==0x1928 &&
+                        warehouse_pixels[0][169][x]==test_room_color(2) &&
+                        warehouse_pixels[0][129][x]==test_room_color(2) &&
+                        warehouse_pixels[0][150][x+19]==test_room_color(2))
                         source[count++]=x;
                 mounts+=count;
                 for (int direction=0;direction<2;direction++) {

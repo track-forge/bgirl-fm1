@@ -8,6 +8,7 @@
 #include "subway_art_wall.h"
 #include "subway_art_column.h"
 #include "subway_art_catalog.h"
+#include "subway_art_venue_deck.h"
 #include "subway_art_venue_sub.h"
 #include "subway_art_venue_twin.h"
 #include "subway_art_venue_horn.h"
@@ -983,10 +984,7 @@ static void sw_warehouse(sw_route route, int left, int right, sw_encounter room)
         if (room.venue==SW_CHROME)
             sw_art(&sw_venue_steel_recipe,base+50,51,1,structure);
         sw_fill(deck,60,deck+37,77,SW_SHADOW);
-        sw_line(deck,60,deck+37,60,SW_ROOM_TRIM);
-        sw_fill(deck+13,59,deck+23,63,SW_ROOM_TRIM);
-        sw_line(deck+3,58,deck+11,58,SW_LIGHT);
-        sw_line(deck+25,58,deck+34,58,SW_LIGHT);
+        sw_art(&sw_venue_deck_recipe,deck,59,1,structure);
 #ifdef BGIRL_SUBWAY_LIGHT_TEST
         if (!sw_emitter_disabled)
 #endif

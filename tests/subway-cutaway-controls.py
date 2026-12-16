@@ -74,6 +74,12 @@ light_fixtures = {
         "Warehouse portal beam occlusion failure"),
 }
 attachment_fixtures = {
+    "deck-detached": ("sw_art(&sw_venue_deck_recipe,deck,59,1,structure);",
+                       "sw_art(&sw_venue_deck_recipe,deck+7,59,1,structure);",
+                       "fan-attach", "fan-attach"),
+    "emitter-detached": ("sw_fill(deck+16,76,deck+20,SW_EMITTER_Y,SW_EMITTER);",
+                          "sw_fill(deck+23,76,deck+27,SW_EMITTER_Y,SW_EMITTER);",
+                          "fan-attach", "fan-attach"),
     "wash-detached": ("sw_receive_light(2,lamp,beam_top,64,beam_height,",
                       "sw_receive_light(2,lamp+8,beam_top,64,beam_height,", "wash-attach", "wash attachment"),
     "fan-detached": ("sw_line(emitter,SW_EMITTER_Y,emitter+swing+ray,97,SW_LASER);",

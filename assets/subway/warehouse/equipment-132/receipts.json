@@ -1,0 +1,57 @@
+{
+  "cli": "moltazine 0.1.87",
+  "base": "de8d8fda74d3132e12673079d5bc1a46114825a7",
+  "authorization": {
+    "credit_ceiling": 24,
+    "purchases": false,
+    "social_publication": false
+  },
+  "initial_account_balance": 41748,
+  "jobs": [
+    {
+      "id": "ea31f37f-3468-4841-b278-36e2bfc05f62",
+      "workflow": "zimage-turbo",
+      "file": "concept.jpg",
+      "status": "succeeded",
+      "resolved_seed": 8634712924854175,
+      "assessment": "Selected per-module crops accepted; see traces.json for inclusions and omitted details.",
+      "hydrated_receipt": "ea31f37f-3468-4841-b278-36e2bfc05f62.json"
+    },
+    {
+      "id": "88b9204a-ff00-4937-a459-9a06b8649dfd",
+      "workflow": "edit",
+      "reference_asset": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508",
+      "reference_job": "ea31f37f-3468-4841-b278-36e2bfc05f62",
+      "file": "isolation-v1.jpg",
+      "status": "succeeded",
+      "resolved_seed": 7260069281903075,
+      "assessment": "Selected per-module crops accepted; see traces.json for inclusions and omitted details.",
+      "hydrated_receipt": "88b9204a-ff00-4937-a459-9a06b8649dfd.json"
+    },
+    {
+      "id": "1f76be45-84f9-4564-a83d-1db9ee80bea8",
+      "workflow": "edit",
+      "reference_asset": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508",
+      "reference_job": "ea31f37f-3468-4841-b278-36e2bfc05f62",
+      "status": "succeeded",
+      "file": "isolation-v3.jpg",
+      "resolved_seed": 8835799207818727,
+      "assessment": "Selected per-module crops accepted; see traces.json for inclusions and omitted details.",
+      "hydrated_receipt": "1f76be45-84f9-4564-a83d-1db9ee80bea8.json"
+    }
+  ],
+  "failed_requests": [
+    {
+      "workflow": "bfl-fluxmultiple",
+      "status": 422,
+      "code": "WORKFLOW_PAYLOAD_MISSING",
+      "request_id": "19270c14-196e-44eb-9af1-8d281ef0e638",
+      "assessment": "Server workflow v1 lacks api_prompt; no operator modification attempted."
+    }
+  ],
+  "qualification": "Individual front-face crops accepted by coordinator; traces/cart/recipes produced; runtime qualification in progress. Earlier whole-sheet rejection superseded; omitted stands/lettering remain excluded.",
+  "final_account_balance": 41744,
+  "observed_account_delta": 4,
+  "observed_account_delta_note": "Balance difference, not an attribution of individual debits; three successful jobs and one rejected request.",
+  "additional_generations": 0
+}

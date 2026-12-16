@@ -377,32 +377,40 @@
       "palette": "structural",
       "provenance": [
         {
-          "path": "warehouse/venue_kit.py",
-          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+          "path": "warehouse/equipment-132/concept.jpg",
+          "sha256": "13b1a5050b496ef0b8888110ff5d41fa8f4ab9ce5f494c38131da5c416e06f7e"
         },
         {
-          "path": "warehouse/venue-inspection.txt",
-          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
         },
         {
-          "path": "warehouse/venue-sheet.png",
-          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+          "path": "warehouse/equipment-132/isolation-v3.jpg",
+          "sha256": "fcf60287a2fc8dee5914ff6d464e42337e1af217d55700a3b845ad0332f46a35"
         },
         {
-          "path": "warehouse/venue_sub.svg",
-          "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+          "path": "warehouse/equipment-132/receipts.json",
+          "sha256": "f6ec6f0d04de6dd6e09bddc267230296d2f1fc3542d0434b76666578eda3fffe"
+        },
+        {
+          "path": "warehouse/equipment-132/traces.json",
+          "sha256": "7113f1d7ebbb80028457059094cbf990090d10f29a8c7ac6b9cca90428050ca6"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_sub-raw.svg",
+          "sha256": "e2bbfb58e07d5a0a00b052dbd20ed553b935d9baaa4faa49a41f9e43d7d95872"
         },
         {
           "path": "venue_sub.svg",
-          "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+          "sha256": "1e381ec7dc3e25ba8f4bcfb64d0c2ee23a24dd9dbbfac99ed09d251d30539546"
         },
         {
           "path": "venue_sub.cart.json",
-          "sha256": "bab4e8937493c3b1b1df9254d1105531e90dc133769e14fd19ded8a97debc55e"
+          "sha256": "b566cd58def779b40af4452e4463217c195ee2c7eb3c5e29acf15058429be5a1"
         },
         {
           "path": "venue_sub.recipe.json",
-          "sha256": "3334b0910584ae386eb66ad9ce7dd759ce0f5a1e3ad86b7da912ec929d29415f"
+          "sha256": "045d1de1f80110316cf1f64dc6c6baf1c17a37a55a40f7a09d249485ea548540"
         }
       ]
     },
@@ -421,32 +429,40 @@
       "palette": "structural",
       "provenance": [
         {
-          "path": "warehouse/venue_kit.py",
-          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+          "path": "warehouse/equipment-132/concept.jpg",
+          "sha256": "13b1a5050b496ef0b8888110ff5d41fa8f4ab9ce5f494c38131da5c416e06f7e"
         },
         {
-          "path": "warehouse/venue-inspection.txt",
-          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
         },
         {
-          "path": "warehouse/venue-sheet.png",
-          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+          "path": "warehouse/equipment-132/isolation-v3.jpg",
+          "sha256": "fcf60287a2fc8dee5914ff6d464e42337e1af217d55700a3b845ad0332f46a35"
         },
         {
-          "path": "warehouse/venue_twin.svg",
-          "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
+          "path": "warehouse/equipment-132/receipts.json",
+          "sha256": "f6ec6f0d04de6dd6e09bddc267230296d2f1fc3542d0434b76666578eda3fffe"
+        },
+        {
+          "path": "warehouse/equipment-132/traces.json",
+          "sha256": "7113f1d7ebbb80028457059094cbf990090d10f29a8c7ac6b9cca90428050ca6"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_twin-raw.svg",
+          "sha256": "6db96e8dfbec6340e4310963a70f76f5d6a998b879a94c93f6f128b3071c1163"
         },
         {
           "path": "venue_twin.svg",
-          "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
+          "sha256": "79bbb7da4f675ecc6acc58861822c09dc5d8d33a36d6fe5a97affaa70bb60d80"
         },
         {
           "path": "venue_twin.cart.json",
-          "sha256": "1b7e9dff4bff34796910061bcc516faec7a365ac9d9c1f16af5d25023315099a"
+          "sha256": "7ccc7147d503f19f6a5da820ae2e5b8f5f4b2bacf6c4b4d8dce75ae77837278b"
         },
         {
           "path": "venue_twin.recipe.json",
-          "sha256": "e736dfafd971e4b197583acf64e29cb673b245249d791ae5593c3cb465c878fd"
+          "sha256": "e66c7a1b44e2a8e57253dba57ef3c648fc0127af571d2b579a80ad6e0816e993"
         }
       ]
     },
@@ -465,32 +481,40 @@
       "palette": "structural",
       "provenance": [
         {
-          "path": "warehouse/venue_kit.py",
-          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+          "path": "warehouse/equipment-132/concept.jpg",
+          "sha256": "13b1a5050b496ef0b8888110ff5d41fa8f4ab9ce5f494c38131da5c416e06f7e"
         },
         {
-          "path": "warehouse/venue-inspection.txt",
-          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
         },
         {
-          "path": "warehouse/venue-sheet.png",
-          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+          "path": "warehouse/equipment-132/isolation-v3.jpg",
+          "sha256": "fcf60287a2fc8dee5914ff6d464e42337e1af217d55700a3b845ad0332f46a35"
         },
         {
-          "path": "warehouse/venue_horn.svg",
-          "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+          "path": "warehouse/equipment-132/receipts.json",
+          "sha256": "f6ec6f0d04de6dd6e09bddc267230296d2f1fc3542d0434b76666578eda3fffe"
+        },
+        {
+          "path": "warehouse/equipment-132/traces.json",
+          "sha256": "7113f1d7ebbb80028457059094cbf990090d10f29a8c7ac6b9cca90428050ca6"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_horn-raw.svg",
+          "sha256": "ee1deec6e7b54f0a69af0d83bc9693d47bd71a1d7eb84cce9c51bd86ebf1fe4a"
         },
         {
           "path": "venue_horn.svg",
-          "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+          "sha256": "b051b73d5a35ed5af92439975a5f0095775c2c499ad9619d696ae5877fb2ac22"
         },
         {
           "path": "venue_horn.cart.json",
-          "sha256": "1f641dfafbffa81ebc5a2fa207690d848d31d9fa7214de38d035aec7cdbe6c83"
+          "sha256": "294adab6724c24a7c4da1f4c6201dbe6d21140f2bc04b78918dc93ff7f3aa145"
         },
         {
           "path": "venue_horn.recipe.json",
-          "sha256": "9e95d87d9be65a3c38f204f6bc6ac64b4c034f2b9b90265403913918511e99ab"
+          "sha256": "e636103db668228136f7ec1732d4d49bcdcd72cf2b5b5ed5a542c48afd70b985"
         }
       ]
     },
@@ -509,32 +533,40 @@
       "palette": "structural",
       "provenance": [
         {
-          "path": "warehouse/venue_kit.py",
-          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+          "path": "warehouse/equipment-132/concept.jpg",
+          "sha256": "13b1a5050b496ef0b8888110ff5d41fa8f4ab9ce5f494c38131da5c416e06f7e"
         },
         {
-          "path": "warehouse/venue-inspection.txt",
-          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
         },
         {
-          "path": "warehouse/venue-sheet.png",
-          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+          "path": "warehouse/equipment-132/isolation-v3.jpg",
+          "sha256": "fcf60287a2fc8dee5914ff6d464e42337e1af217d55700a3b845ad0332f46a35"
         },
         {
-          "path": "warehouse/venue_mid.svg",
-          "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+          "path": "warehouse/equipment-132/receipts.json",
+          "sha256": "f6ec6f0d04de6dd6e09bddc267230296d2f1fc3542d0434b76666578eda3fffe"
+        },
+        {
+          "path": "warehouse/equipment-132/traces.json",
+          "sha256": "7113f1d7ebbb80028457059094cbf990090d10f29a8c7ac6b9cca90428050ca6"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_mid-raw.svg",
+          "sha256": "d51854fc9fa997ed4b4ad0ba4ce5fff8054231b2b3e986dd045a1d14abce2fe0"
         },
         {
           "path": "venue_mid.svg",
-          "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+          "sha256": "1229d92c0a1854fba1d5b2fb9e677cda832b6d1f91a9fa4392ecb8849d28b590"
         },
         {
           "path": "venue_mid.cart.json",
-          "sha256": "f06dbf3dd5f45a9c65d383cb038989a215d50c58ccc336bed8a330ebf2a557e5"
+          "sha256": "3890a6f61265cbbc2362da1fc25a3f8b5fbc18bf8bbd9268e8e746245e12b785"
         },
         {
           "path": "venue_mid.recipe.json",
-          "sha256": "4b8eedc8bb37e0a419e817a0eac9360f5a2b31df487bb7c7cc9bfe19f5a302f9"
+          "sha256": "2bd81e27aefc3509d44e53455216e815a526e4c70c97e61981575e50b6402c9e"
         }
       ]
     },
@@ -553,32 +585,40 @@
       "palette": "structural",
       "provenance": [
         {
-          "path": "warehouse/venue_kit.py",
-          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+          "path": "warehouse/equipment-132/concept.jpg",
+          "sha256": "13b1a5050b496ef0b8888110ff5d41fa8f4ab9ce5f494c38131da5c416e06f7e"
         },
         {
-          "path": "warehouse/venue-inspection.txt",
-          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
         },
         {
-          "path": "warehouse/venue-sheet.png",
-          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+          "path": "warehouse/equipment-132/isolation-v3.jpg",
+          "sha256": "fcf60287a2fc8dee5914ff6d464e42337e1af217d55700a3b845ad0332f46a35"
         },
         {
-          "path": "warehouse/venue_crate.svg",
-          "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+          "path": "warehouse/equipment-132/receipts.json",
+          "sha256": "f6ec6f0d04de6dd6e09bddc267230296d2f1fc3542d0434b76666578eda3fffe"
+        },
+        {
+          "path": "warehouse/equipment-132/traces.json",
+          "sha256": "7113f1d7ebbb80028457059094cbf990090d10f29a8c7ac6b9cca90428050ca6"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_crate-raw.svg",
+          "sha256": "d51854fc9fa997ed4b4ad0ba4ce5fff8054231b2b3e986dd045a1d14abce2fe0"
         },
         {
           "path": "venue_crate.svg",
-          "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+          "sha256": "a6dcec84030ddb8bf1241a9a1449f92387df7ae36bedf9b17b8fd8c977f32b17"
         },
         {
           "path": "venue_crate.cart.json",
-          "sha256": "92e79b9337cd66528987493d9f616bd8bfc923c6755b4fc324be5bf69b2764b8"
+          "sha256": "bec164e03b082912a56c77f781520ac4fe3b79863c3b973cff8a2b14f480dabe"
         },
         {
           "path": "venue_crate.recipe.json",
-          "sha256": "d2369a42778c7b26d601c421ab7e86f667602aafd57a6c9411c14b7c1f4c5370"
+          "sha256": "cc7f12a4b947fc75e3970734499656f7e84eb10571499836f950a2665e7f1bf1"
         }
       ]
     },
@@ -887,6 +927,42 @@
         {
           "path": "venue_raven.recipe.json",
           "sha256": "f1ac41b51049b27226b5aa581671e9acfdf8b5a0b1f62e0adb61167d05e07041"
+        }
+      ]
+    },
+    {
+      "id": "venue_deck",
+      "version": 1,
+      "recipe": "venue_deck",
+      "bounds": [
+        0,
+        0,
+        37,
+        18
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/equipment-132/isolation-v1.jpg",
+          "sha256": "2ed8f11bd9fbcb72bb1e779fa266020e45c9b4de0fa9aa1e2833224ba2c21adf"
+        },
+        {
+          "path": "warehouse/equipment-132/venue_deck-raw.svg",
+          "sha256": "88cacaecf6fbae3d4d2e553f65ea5c8f5d0d610dcb4b21c52f484d24b6fda207"
+        },
+        {
+          "path": "venue_deck.svg",
+          "sha256": "b7d7eea993d64ac205eb6294ea00e3704d8538e8c0615df233d61699d969142c"
+        },
+        {
+          "path": "venue_deck.cart.json",
+          "sha256": "9d7a889f708565112fb616c2c7573f75f972e89eca0f98dc22e1bf090714cb1f"
+        },
+        {
+          "path": "venue_deck.recipe.json",
+          "sha256": "d63fdc480d1eb90a7ff9adcb232adb46de61043b338f675270d7701b43b6ff07"
         }
       ]
     }

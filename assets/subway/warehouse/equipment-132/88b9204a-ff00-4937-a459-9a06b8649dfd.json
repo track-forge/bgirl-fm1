@@ -1,0 +1,69 @@
+{
+  "job_id": "88b9204a-ff00-4937-a459-9a06b8649dfd",
+  "status": "succeeded",
+  "workflow_id": "edit",
+  "requested_credits": 1,
+  "provenance": {
+    "hashes": {
+      "import_hash": "2ad76f48445b66f857e0fda0a5c37ff64d22757e48526b1018d486be870ca6fa",
+      "api_prompt_hash": "8e2fcd15fbf4fbd16661340ba3942e42c1a0aa6d2fd4822ffee94f86b964cfb4",
+      "api_prompt_hash_source": "registry_metadata"
+    },
+    "execution": {
+      "status": "completed",
+      "prompt_id": "1329e8c6-9f3f-486b-8e39-8d5ab0f21e99",
+      "deadline_at": "2026-12-16T11:25:51.624Z",
+      "attempted_at": "2026-12-16T11:22:51.624Z",
+      "completed_at": "2026-12-16T11:24:08.273Z",
+      "binding_digest": null,
+      "resolved_seeds": [
+        {
+          "value": 7260069281903075,
+          "source": "randomized",
+          "node_id": "192:31"
+        }
+      ],
+      "server_identity": "http://host.containers.internal:8188",
+      "execution_policy": {
+        "capped": false,
+        "source": "operator_default",
+        "policy_hash": "a09b3bed61db41aebab89e55e289393f013e452fbc238fa0de93ca4ca11611eb",
+        "operator_max_ms": 1800000,
+        "outer_watchdog_ms": 540000,
+        "recovery_grace_ms": 300000,
+        "declared_timeout_ms": null,
+        "operator_default_ms": 180000,
+        "effective_timeout_ms": 180000
+      },
+      "selection_digest": null,
+      "recovery_deadline_at": "2026-12-16T11:30:51.624Z",
+      "bound_api_prompt_hash": null
+    },
+    "input_compilation": {
+      "version": 2,
+      "compiler": {
+        "kind": "passthrough",
+        "version": 1
+      },
+      "compiled_at": "2026-12-16T11:22:45.871Z",
+      "source_mode": "generation",
+      "workflow_id": "edit",
+      "dispatch_hash": "66130c46fbdadf9197e3ae8b99843d3c7101793c3efd7dd166fba3e0d588348c",
+      "effective_hash": "66130c46fbdadf9197e3ae8b99843d3c7101793c3efd7dd166fba3e0d588348c",
+      "schema_version": 1,
+      "submitted_hash": "66130c46fbdadf9197e3ae8b99843d3c7101793c3efd7dd166fba3e0d588348c",
+      "submitted_params": {
+        "image.image": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508",
+        "prompt.text": "Extract and simplify this exact sound system into an isolated modular sprite design sheet on pure white. Strict flat front elevation, black outline drawings with white interiors, no shading or texture. Six separate objects with large clear white gutters in a two-row three-column grid: top row wide four-cell folded horn subwoofer, twin circular woofer cabinet, single flared horn cabinet; bottom row single circular midrange cabinet, square divided crate speaker, compact DJ console with two platters central mixer and rack amplifier. Keep the distinctive cabinet contours from the reference. Each object has complete closed rectangular outer silhouette and flat horizontal bottom, no cropping, no stands, no labels or logos. Extremely sparse bold vector line art, only essential contours, suitable for tracing to 32 straight segments per object."
+      },
+      "compiled_documents": {},
+      "workflow_version_ref": "6f9742ee-074d-43ed-86f3-d71873a7d8f1"
+    },
+    "input_assets": [
+      {
+        "asset_id": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508"
+      }
+    ],
+    "resource_selections": []
+  }
+}

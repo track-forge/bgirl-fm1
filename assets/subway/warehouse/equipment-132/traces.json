@@ -1,0 +1,464 @@
+[
+  {
+    "module": "venue_sub",
+    "source": "concept.jpg",
+    "crop_xywh": [
+      57,
+      675,
+      241,
+      249
+    ],
+    "size": [
+      40,
+      13
+    ],
+    "landmarks": [
+      [
+        [
+          57,
+          675
+        ],
+        [
+          57,
+          924
+        ]
+      ],
+      [
+        [
+          298,
+          675
+        ],
+        [
+          298,
+          924
+        ]
+      ],
+      [
+        [
+          180,
+          680
+        ],
+        [
+          180,
+          920
+        ]
+      ],
+      [
+        [
+          61,
+          796
+        ],
+        [
+          294,
+          796
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "Top/base case rails coincident with stacking/floor; retain source side rails and four-cell dividers.",
+    "normalization_crop_xywh": [
+      57.99,
+      673.49,
+      240.02,
+      254.52
+    ],
+    "segments": 4,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  },
+  {
+    "module": "venue_twin",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      333,
+      88,
+      353,
+      334
+    ],
+    "size": [
+      32,
+      15
+    ],
+    "landmarks": [
+      [
+        [
+          354,
+          335
+        ],
+        [
+          389,
+          273
+        ],
+        [
+          462,
+          273
+        ],
+        [
+          499,
+          335
+        ],
+        [
+          462,
+          398
+        ],
+        [
+          389,
+          398
+        ],
+        [
+          354,
+          335
+        ]
+      ],
+      [
+        [
+          523,
+          335
+        ],
+        [
+          559,
+          273
+        ],
+        [
+          633,
+          273
+        ],
+        [
+          670,
+          335
+        ],
+        [
+          633,
+          398
+        ],
+        [
+          559,
+          398
+        ],
+        [
+          523,
+          335
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "Cabinet side/base borders, duplicate rings, driver center, texture, stands and lettering; closed driver perimeter retained.",
+    "normalization_crop_xywh": [
+      350,
+      185,
+      325,
+      300
+    ],
+    "segments": 12,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  },
+  {
+    "module": "venue_horn",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      110,
+      105,
+      149,
+      108
+    ],
+    "size": [
+      24,
+      9
+    ],
+    "landmarks": [
+      [
+        [
+          110,
+          105
+        ],
+        [
+          259,
+          105
+        ]
+      ],
+      [
+        [
+          140,
+          126
+        ],
+        [
+          169,
+          156
+        ]
+      ],
+      [
+        [
+          194,
+          156
+        ],
+        [
+          228,
+          126
+        ]
+      ],
+      [
+        [
+          141,
+          204
+        ],
+        [
+          169,
+          176
+        ]
+      ],
+      [
+        [
+          193,
+          176
+        ],
+        [
+          228,
+          204
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "stands, lettering, screws, texture, duplicate rings and subpixel details",
+    "normalization_crop_xywh": [
+      109.49,
+      104.49,
+      150.02,
+      109.02
+    ],
+    "segments": 5,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  },
+  {
+    "module": "venue_mid",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      72,
+      424,
+      219,
+      228
+    ],
+    "size": [
+      26,
+      12
+    ],
+    "landmarks": [
+      [
+        [
+          99,
+          546
+        ],
+        [
+          121,
+          489
+        ],
+        [
+          181,
+          463
+        ],
+        [
+          241,
+          489
+        ],
+        [
+          266,
+          546
+        ],
+        [
+          241,
+          607
+        ],
+        [
+          181,
+          631
+        ],
+        [
+          121,
+          607
+        ],
+        [
+          99,
+          546
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "Cabinet side/base borders, duplicate rings, driver center, texture, stands and lettering; closed driver perimeter retained.",
+    "normalization_crop_xywh": [
+      95,
+      459,
+      175,
+      176
+    ],
+    "segments": 8,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  },
+  {
+    "module": "venue_crate",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      72,
+      424,
+      219,
+      228
+    ],
+    "size": [
+      32,
+      10
+    ],
+    "landmarks": [
+      [
+        [
+          99,
+          546
+        ],
+        [
+          139,
+          474
+        ],
+        [
+          223,
+          474
+        ],
+        [
+          266,
+          546
+        ],
+        [
+          223,
+          620
+        ],
+        [
+          139,
+          620
+        ],
+        [
+          99,
+          546
+        ]
+      ],
+      [
+        [
+          72,
+          424
+        ],
+        [
+          291,
+          424
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "Cabinet side/base borders, duplicate rings, driver center, texture, stands and lettering; closed driver perimeter retained.",
+    "normalization_crop_xywh": [
+      20,
+      421.99,
+      320,
+      232.02
+    ],
+    "segments": 7,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  },
+  {
+    "module": "venue_deck",
+    "source": "isolation-v1.jpg",
+    "crop_xywh": [
+      340,
+      734,
+      349,
+      205
+    ],
+    "size": [
+      37,
+      18
+    ],
+    "landmarks": [
+      [
+        [
+          340,
+          734
+        ],
+        [
+          689,
+          734
+        ],
+        [
+          689,
+          939
+        ],
+        [
+          340,
+          939
+        ]
+      ],
+      [
+        [
+          368,
+          815
+        ],
+        [
+          389,
+          801
+        ],
+        [
+          432,
+          801
+        ],
+        [
+          454,
+          815
+        ],
+        [
+          432,
+          830
+        ],
+        [
+          389,
+          830
+        ],
+        [
+          368,
+          815
+        ]
+      ],
+      [
+        [
+          575,
+          815
+        ],
+        [
+          594,
+          801
+        ],
+        [
+          636,
+          801
+        ],
+        [
+          654,
+          815
+        ],
+        [
+          636,
+          830
+        ],
+        [
+          594,
+          830
+        ],
+        [
+          575,
+          815
+        ]
+      ]
+    ],
+    "method": "OpenCV 5.0 Canny(30,90), RETR_LIST, CHAIN_APPROX_SIMPLE, len>3; retained real raster edge contours; selected points snap within 12 source pixels; sparse chords and integer mount scaling",
+    "omitted": "Lettering, buttons, faders and mixer detail; retain case top/right/base and two complete platter perimeters.",
+    "normalization_crop_xywh": [
+      337.99,
+      731.99,
+      353.02,
+      209.02
+    ],
+    "segments": 15,
+    "selection_priority": "Complete observable woofer/platter loops and horn flare; omit redundant case rails and texture within fixed runtime cap."
+  }
+]

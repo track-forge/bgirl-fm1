@@ -43,7 +43,10 @@ const distribution = samples => {
           window.testNode = this;
           window.audioLoad = [];
           this.port.addEventListener('message', e => {
-            if (matched && e.data.lcd) window.lcdMeta = e.data.lcd;
+            if (matched && e.data.lcd) {
+              window.lcdMeta = e.data.lcd;
+              window.lcdLive = e.data.lcdLive;
+            }
             if (e.data.load !== undefined) audioLoad.push(e.data.load);
           });
           const send = this.port.postMessage.bind(this.port);
@@ -67,7 +70,7 @@ const distribution = samples => {
             lcd.getContext('2d').drawImage(this.canvas,0,y,240,h,0,0,240,h);
             window.lcdRecording.push({phase:(phase&0x3fffff)/65536,paint,route:distance/131072,
               rate,bpm,lap,world,visit,ms:performance.now(),
-              ...(stress ? {playing,word:phase,y,h} : {}),
+              ...(stress ? {playing,word:phase,y,h,live:window.lcdLive} : {}),
               full:venueVisits || stress ? this.canvas.toDataURL().split(',')[1] : undefined,png:lcd.toDataURL().split(',')[1]});
           }
         }

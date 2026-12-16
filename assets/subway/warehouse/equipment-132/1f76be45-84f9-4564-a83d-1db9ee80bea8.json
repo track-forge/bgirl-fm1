@@ -1,0 +1,69 @@
+{
+  "job_id": "1f76be45-84f9-4564-a83d-1db9ee80bea8",
+  "status": "succeeded",
+  "workflow_id": "edit",
+  "requested_credits": 1,
+  "provenance": {
+    "hashes": {
+      "import_hash": "2ad76f48445b66f857e0fda0a5c37ff64d22757e48526b1018d486be870ca6fa",
+      "api_prompt_hash": "8e2fcd15fbf4fbd16661340ba3942e42c1a0aa6d2fd4822ffee94f86b964cfb4",
+      "api_prompt_hash_source": "registry_metadata"
+    },
+    "execution": {
+      "status": "completed",
+      "prompt_id": "5b92115a-6ab6-4951-b53f-318e022599d6",
+      "deadline_at": "2026-12-16T11:27:49.445Z",
+      "attempted_at": "2026-12-16T11:24:49.445Z",
+      "completed_at": "2026-12-16T11:25:41.293Z",
+      "binding_digest": null,
+      "resolved_seeds": [
+        {
+          "value": 8835799207818727,
+          "source": "randomized",
+          "node_id": "192:31"
+        }
+      ],
+      "server_identity": "http://host.containers.internal:8188",
+      "execution_policy": {
+        "capped": false,
+        "source": "operator_default",
+        "policy_hash": "a09b3bed61db41aebab89e55e289393f013e452fbc238fa0de93ca4ca11611eb",
+        "operator_max_ms": 1800000,
+        "outer_watchdog_ms": 540000,
+        "recovery_grace_ms": 300000,
+        "declared_timeout_ms": null,
+        "operator_default_ms": 180000,
+        "effective_timeout_ms": 180000
+      },
+      "selection_digest": null,
+      "recovery_deadline_at": "2026-12-16T11:32:49.445Z",
+      "bound_api_prompt_hash": null
+    },
+    "input_compilation": {
+      "version": 2,
+      "compiler": {
+        "kind": "passthrough",
+        "version": 1
+      },
+      "compiled_at": "2026-12-16T11:24:44.629Z",
+      "source_mode": "generation",
+      "workflow_id": "edit",
+      "dispatch_hash": "8cae698c6edd5be269f871850e64ba72bdb7b6a1c4ae1f430758a4c6ffd3bb8d",
+      "effective_hash": "8cae698c6edd5be269f871850e64ba72bdb7b6a1c4ae1f430758a4c6ffd3bb8d",
+      "schema_version": 1,
+      "submitted_hash": "8cae698c6edd5be269f871850e64ba72bdb7b6a1c4ae1f430758a4c6ffd3bb8d",
+      "submitted_params": {
+        "image.image": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508",
+        "prompt.text": "Six isolated modules from this reference. Arrange on pure white in a 2 by 3 grid with huge gutters. Top row: wide rectangular FOUR CELL folded horn bass cabinet; rectangular TWIN WOOFER cabinet with two circles side by side; rectangular SINGLE HORN cabinet. Bottom row: rectangular SINGLE WOOFER cabinet; square FOUR CELL open crate cabinet; wide low DJ console with TWO circular platters and central mixer, rack amplifier below. All six have flat rectangular cabinet boundaries. Remove every stand, pole, leg, label and logo. Black and white line drawing, no gray, no perspective, no textures. Only bold sparse contours, no tiny decorations. No text or numbers. The four cell cabinets MUST have visible cross-shaped internal dividers and open mouths, not blank panels. Each item completely separate and fully visible."
+      },
+      "compiled_documents": {},
+      "workflow_version_ref": "6f9742ee-074d-43ed-86f3-d71873a7d8f1"
+    },
+    "input_assets": [
+      {
+        "asset_id": "5f7fdbe7-b20c-4296-bcc4-8cfadfbb0508"
+      }
+    ],
+    "resource_selections": []
+  }
+}
