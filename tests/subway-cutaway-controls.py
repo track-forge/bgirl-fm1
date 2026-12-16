@@ -87,7 +87,13 @@ attachment_fixtures = {
                       "sw_geometry.left=left; sw_geometry.right=right; }",
                       "fan-mask", "fan-mask"),
 }
-all_fixtures = {**fixtures, **door_fixtures, **light_fixtures,
+mount_fixture = (
+    "if (!i) sw_observe_rect(SW_OBS_MOTIF,parent.x,x,sw_screen_y(y),xx,sw_screen_y(yy));",
+    "if (parent.x==120 && face.top==22 && face.right==247) { x+=25; xx+=25; } "
+    "if (!i) sw_observe_rect(SW_OBS_MOTIF,parent.x,x,sw_screen_y(y),xx,sw_screen_y(yy));",
+    "Warehouse flyer mount raster failure",
+)
+all_fixtures = {"flyer-mount": mount_fixture, **fixtures, **door_fixtures, **light_fixtures,
                 **{k: (old, new, f"Warehouse {witness} failure")
                    for k, (old, new, _, witness) in attachment_fixtures.items()}}
 for name in sys.argv[2:] or all_fixtures:
@@ -102,7 +108,8 @@ for name in sys.argv[2:] or all_fixtures:
     else:
         fixture.write_text(baseline)
     subprocess.run([cc, *flags, str(fixture), "-lm", "-o", str(exe)], check=True)
-    env = ({"BGIRL_NATIVE_DOOR_ORACLE": attachment_fixtures[name][2]} if name in attachment_fixtures else
+    env = ({"BGIRL_NATIVE_VENUE_MOUNT": "1"} if name == "flyer-mount" else
+           {"BGIRL_NATIVE_DOOR_ORACLE": attachment_fixtures[name][2]} if name in attachment_fixtures else
            {"BGIRL_NATIVE_DOOR_ORACLE": "lights"} if name in light_fixtures else
            {"BGIRL_NATIVE_DOOR_ORACLE": "path"} if name in door_fixtures else
            {"BGIRL_NATIVE_MASK_ORACLE": "1"})
@@ -110,7 +117,7 @@ for name in sys.argv[2:] or all_fixtures:
                             env={**os.environ, **env})
     (out / f"{name}.log").write_text(result.stdout + result.stderr)
     if mutation:
-        message = witness if name in door_fixtures or name in light_fixtures or name in attachment_fixtures else f"Cutaway {witness} "
+        message = witness if name in door_fixtures or name in light_fixtures or name in attachment_fixtures or name == "flyer-mount" else f"Cutaway {witness} "
         if result.returncode != 1 or message not in result.stderr:
             raise RuntimeError(f"{name}: expected {witness}; see {out / (name + '.log')}")
         print(f"{name}: rejected by {witness}", flush=True)

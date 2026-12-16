@@ -257,9 +257,9 @@ const distribution = samples => {
           }
           if (venueVisits) {
             for (const visit of [1,2]) {
-              const before = frames.filter(f=>f.lap===visit-1 && f.visit===visit && f.route>47);
+              const before = frames.filter(f=>f.lap===visit-1 && f.route>=46);
               const during = frames.filter(f=>f.lap===visit && f.route<17.25);
-              assert.ok(before.length && during.length>100 && during.every(f=>f.visit===visit),
+              assert.ok(before.length && during.length>100 && [...before,...during].every(f=>f.visit===visit),
                 `Visit ${visit} did not stay stable across the west fold and east exit`);
             }
           }

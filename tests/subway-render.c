@@ -5,7 +5,7 @@
 #include "stage-full-render.c"
 
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
-typedef struct { int kind, id, x, y, xx, yy; } observed_rect;
+typedef struct { int kind, id, x, y, xx, yy; unsigned stroke; } observed_rect;
 static observed_rect observed[96];
 static unsigned observations;
 static int observe_geometry;
@@ -14,7 +14,7 @@ static void sw_observe_rect(int kind, int id, int x, int y, int xx, int yy)
 {
     if (!observe_geometry) return;
     assert(observations < NELEM(observed));
-    observed[observations++] = (observed_rect){kind,id,x,y,xx,yy};
+    observed[observations++] = (observed_rect){kind,id,x,y,xx,yy,sw_geometry.count};
 }
 
 static observed_rect witness(unsigned start, int kind, int id)
@@ -1283,6 +1283,63 @@ static void capture_warehouse(const char *out, unsigned seed)
     }
 }
 
+#ifdef BGIRL_SUBWAY_SPATIAL_TEST
+/* Check admitted, projected motif strokes, not just the anchor descriptor.
+ * Use two neighboring fully visible frames against the actual room draw. */
+static int check_venue_mount(void)
+{
+    subway_seed = 0x106;
+    sw_encounter room = sw_encounter_at(1);
+    for (int h=102; h<=220; h+=118) {
+        sw_route route=sw_journey(4*SW_BAR);
+        route.x=128;
+        sw_geometry.camera=(ca_fm1_camera){64,256,SW_WIDTH,h,0,0,128,128};
+        sw_geometry.count=sw_geometry.attempted=sw_geometry.clipped=sw_geometry.dropped=0;
+        memset(&sw_lighting,0,sizeof sw_lighting);
+        observations=0;
+        observe_geometry=1;
+        sw_warehouse(route,0,SW_WIDTH,room);
+        observe_geometry=0;
+        const int bases[]={-8,120};
+        unsigned neighbors=0, failed=0;
+        for (unsigned i=0; i<NELEM(bases); i++) {
+            observed_rect face=witness(0,SW_OBS_FACE,bases[i]);
+            observed_rect frame=witness(0,SW_OBS_FRAME,bases[i]);
+            assert(frame.x>=face.x && frame.xx<=face.xx && frame.y>=face.y && frame.yy<=face.yy);
+            assert(frame.x>=0 && frame.xx<SW_WIDTH);
+            unsigned paper=frame.stroke;
+            assert(paper<sw_geometry.count);
+            sw_stroke rect=sw_geometry.stroke[paper];
+            assert(rect.x0==frame.x && rect.x1==frame.xx && rect.y0==frame.y && rect.y1==frame.yy);
+            assert(rect.ink==(SW_SHADOW|SW_FILL) || rect.ink==(SW_ROOM_PAPER|SW_FILL));
+            int outside=0;
+            const cfa_mount_slot *slots[]={&sw_slot_venue_flyer_0,&sw_slot_venue_flyer_1,&sw_slot_venue_flyer_2};
+            uint32_t flyer=sw_venue_hash(room.visit,(int)i,41);
+            int raven=(int)i==room.raven;
+            unsigned variant=raven ? 1 : room.venue==SW_CHROME ? 0 : room.venue==SW_ACID ?
+                             (flyer&3)==0 : flyer&1;
+            unsigned marks=slots[raven ? SW_CHROME : room.venue]->variants[variant]->count;
+            assert(marks && paper+marks<sw_geometry.count);
+            for (unsigned j=paper+1; j<=paper+marks; j++) {
+                sw_stroke st=sw_geometry.stroke[j];
+                assert(st.ink==SW_ROOM_TRIM || st.ink==SW_LIGHT);
+                outside |= st.x0<frame.x || st.x1<frame.x || st.x0>frame.xx || st.x1>frame.xx ||
+                           st.y0<rect.y0 || st.y0>rect.y1 || st.y1<rect.y0 || st.y1>rect.y1;
+            }
+            failed+=outside;
+            neighbors+=!outside;
+        }
+        assert(neighbors);
+        if (failed) {
+            fprintf(stderr,"Warehouse flyer mount raster failure height=%d: %u intact neighbor(s)\n",h,neighbors);
+            return 1;
+        }
+    }
+    puts("Warehouse flyer mount raster PASS NORMAL/LARGE");
+    return 0;
+}
+#endif
+
 static void check_venues(void)
 {
     unsigned high=0, attempted=0, clipped=0, rare=0;
@@ -1346,6 +1403,7 @@ int main(int argc, char **argv)
 {
     if (check_route()) return 1;
 #ifdef BGIRL_SUBWAY_SPATIAL_TEST
+    if (getenv("BGIRL_NATIVE_VENUE_MOUNT")) return check_venue_mount();
     check_attachments(220);
     check_attachments(102);
 #endif
