@@ -600,3 +600,33 @@ trees and independently generated web assets. This profile pins
 Repeat into a fresh directory with `--paint-negative-control`; it must reach
 the paint gate, then fail. Art approval and target deadlines remain separate
 from the host/browser checks.
+
+## New sprite default and #132 generation checkpoint
+
+New sprite work follows root AGENTS.md's generated-source default. Read the
+moltazine-cli skill, run `moltazine auth:check`, `moltazine image credits`,
+`moltazine image workflow list`, and `moltazine image workflow metadata ID`
+from the authorized CLI workspace before submission. Use only discovered fields.
+Generate a concept, download it with `moltazine image job download ID --output FILE`,
+inspect it, upload it with `moltazine image asset create --mime-type image/jpeg
+--file FILE`, confirm readiness, then pass the returned asset ID under the
+workflow's actual image parameter for isolation. Similar prompts are not image
+conditioning. Retain prompts and sanitized job receipts; never retain signed
+upload URLs or credentials. Inspect isolation before tracing actual contours.
+
+The #132 checkpoint is `assets/subway/warehouse/equipment-132/receipts.json`.
+These are real ordinary-credit Crucible outputs, not yet accepted runtime assets.
+The first isolated sheet was rejected for incomplete module coverage, stands and
+lettering. Flux Multiple discovery succeeded but generation returned HTTP 422
+`WORKFLOW_PAYLOAD_MISSING`; repairing server workflows is outside this task.
+Neither discovery nor a generated image establishes vector/LCD qualification.
+Historical venue_kit.py remains authored art and is not relabeled generated.
+Do not replace runtime gear with arbitrary inferred geometry to conceal a bad sheet.
+
+The second Edit isolation also failed source acceptance: additional shaded,
+perspective cabinets replaced required four-cell modules. All three successful
+jobs are retained for reuse, including rejected sheets. Initial/final ordinary
+account balances were 41748/41744 (observed delta 4 of maximum 24; not a per-job
+billing audit). No purchase or publication occurred. No replacement geometry or
+runtime verification is claimed by this checkpoint. Further generation can reuse
+the retained concept asset; equipment source acceptance remains pending.

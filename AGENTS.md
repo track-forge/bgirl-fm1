@@ -101,3 +101,24 @@ Read `docs/BGIRL_BASELINE_PLAN.md`, `README.md`, `docs/UPSTREAM.md` and
 - Re-run only evidence invalidated by a code change/failure; do not regenerate
   audio galleries or broaden unrelated fuzz matrices. DSP/release work needs its
   own broader gates and is outside song-snapshot scope. No hardware claims.
+
+## SUBWAY sprite art default
+
+- Use the [SUBWAY art runbook](docs/ui/SUBWAY_ART_RUNBOOK.md) for new sprite work:
+  Crucible concept → actual reference-conditioned isolated equipment → retained
+  source-contour trace → normalized SVG → qualified Cyberart cart → recipe/catalog
+  and embedded headers → actual NORMAL/LARGE LCD evidence. Inspect both generated
+  sources before tracing and preserve source bytes, hashes and sanitized receipts.
+- Use the moltazine-cli skill and discover current workflow parameters/costs before
+  generation. Stay within the task's ordinary-credit authorization; no purchases or
+  social publication are implied. Reuse retained job outputs rather than regenerating.
+- Do not silently substitute hand-authored recognizable sprites when generation,
+  tracing or qualification fails. Report the gate and obtain explicit approval for
+  any exception; record the exception and actual provenance in the generation ledger.
+- Procedural structural geometry, clipping and opaque occlusion helpers may remain
+  native. Preserve truthful historical asset provenance; this policy does not relabel
+  existing authored sprites as generated. Keep seed casting, lighting, fixed stroke
+  budgets, audio and project behavior unchanged unless independently authorized.
+- Show source/crop → trace → SVG/cart → real 240×240 LCD comparisons at both sizes
+  and every affected venue. Bridge output is not LCD evidence; host timing is not
+  hardware fit. Human art acceptance remains a separate pending gate.
