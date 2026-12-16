@@ -162,7 +162,28 @@ static void lcd_init(void) {}
 #include "../../firmware/src/ui.c"
 #include "../../firmware/src/menu_items.c"
 #include "../../firmware/src/icons.c"
+/* Web-only LCD receipt telemetry: latch at the actual SUBWAY paint, not
+ * at a later worklet query after subway_observe has advanced the live route.
+ * Keep crew-info live for control/transport assertions. No renderer changes. */
+#define draw_subway web_draw_subway_pixels
 #include "../../firmware/src/ui_graph.c"
+#undef draw_subway
+static uint32_t web_subway_paint[11];
+static void draw_subway(void)
+{
+    uint32_t before = subway_graph.paints;
+    web_draw_subway_pixels();
+    if (subway_graph.paints != before) {
+        sw_route route = sw_journey(subway_ui.distance >> 1);
+        uint32_t snapshot[11] = {
+            song.playing, subway_graph.word, subway_graph.paints,
+            graph_y(), graph_h(), subway_ui.distance, subway_ui.rate,
+            song.g[G_BPM], subway_ui.lap, route.x,
+            sw_room_visit(route, subway_ui.lap)
+        };
+        memcpy(web_subway_paint, snapshot, sizeof snapshot);
+    }
+}
 #include "../../firmware/src/ui_draw.c"
 #include "../../firmware/src/ui_menu.c"
 #include "../../firmware/src/ui_input.c"
@@ -342,7 +363,14 @@ static void web_ms(void)
 }
 
 #define EXPORT __attribute__((used, visibility("default")))
+
 #undef __attribute__
+
+EXPORT uint32_t web_bgirl_subway_paint_info(uint32_t field)
+{
+    return field < 11 ? web_subway_paint[field] : 0;
+}
+
 
 static float out_l[1024], out_r[1024];
 EXPORT float *web_out_l(void) { return out_l; }
