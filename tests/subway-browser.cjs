@@ -223,6 +223,7 @@ const distribution = samples => {
           }
           await page.waitForTimeout(110);
         }
+        let stoppedAtCaptureEnd = false;
         if (matched) {
           const dir = `${out}/${name}-matched`;
           fs.mkdirSync(dir,{recursive:true});
@@ -231,6 +232,12 @@ const distribution = samples => {
             window.lcdRecording = null;
             return window.lcdReceipt.length;
           });
+          // Exporting two full visits can take several seconds. Do not drift
+          // past the stairs before the stop/resume probe starts.
+          if (venueVisits) {
+            await tap('PLAY / STOP');
+            stoppedAtCaptureEnd = true;
+          }
           const frames = [];
           for (let i=0;i<n;i+=40) {
             for (const {png,full,...row} of await page.evaluate(i => window.lcdReceipt.slice(i,i+40),i)) {
@@ -274,7 +281,7 @@ const distribution = samples => {
           assert.ok(moving.size>40);
           assert.ok(end[27]-started[27]>200);
         }
-        await tap('PLAY / STOP');
+        if (!stoppedAtCaptureEnd) await tap('PLAY / STOP');
         const stopped = await info();
         assert.equal(stopped[6],0);
         {
@@ -319,7 +326,8 @@ const distribution = samples => {
             if (approach[30]/131072 >= down+.12 && approach[30]/131072 < down+.65) break;
             await page.waitForTimeout(35);
           } while (Date.now()<untilLeg);
-          assert.ok(approach[30]/131072 >= down+.12 && approach[30]/131072 < down+.65);
+          assert.ok(approach[30]/131072 >= down+.12 && approach[30]/131072 < down+.65,
+            `Stairs probe: stopped at ${stopped[30]/131072}, ended at ${approach[30]/131072}, expected ${down+.12}–${down+.65}`);
           const event = async label => {
             const a = await info();
             events.push({label,running:a[6],phase:a[26]&0x3fffff,route:a[30]/131072,rate:a[31],bpm:a[32]});
