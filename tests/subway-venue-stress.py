@@ -35,6 +35,14 @@ class Oracle:
         colors = set(self.image(next(i for i, f in enumerate(self.frames)
                                     if 180 <= world(f) <= 220)).getdata())
         self.inks, = [p for p in raster.PALETTES if p[0] in colors]
+        # Event endpoints/interiors are held out of reference construction.
+        held_out = {i for event in self.events.values()
+                    for i in range(max(0,event["before"]-4),event["after"]+5)}
+        training = [(f,world(f)) for i,f in enumerate(self.frames)
+                    if i not in held_out and f["lap"] == 1]
+        self.stable = {(x,y):c for x,y,c in
+                       raster.reference(path,training,self.height,self.inks)}
+        assert self.stable, (path, "no independent clear-view gear reference")
 
     def image(self, i):
         if i not in self.images:
@@ -45,17 +53,14 @@ class Oracle:
         return raster.bounds(world(self.frames[i]), self.height)
 
     def pixels(self, i):
-        """Ignore the HUD, outlines and a two-pixel portal clip margin."""
+        """Use opaque gear and sparse contours, not flyer paper or floor rays."""
         l, r, t, b = self.aperture(i)
-        im = self.image(i).load()
         w = world(self.frames[i])
-        return {(w+x,y): im[x,y]
-                for y in range(max(44, t+2, 34*self.height//100),
-                               min(b-2, 77*self.height//100))
+        return {(w+x,y): self.stable[w+x,y]
+                for y in range(max(44, t+2, 60*self.height//100),
+                               min(b-2, 76*self.height//100))
                 for x in range(l+2,r-2)
-                if im[x,y] in self.inks and
-                all(im[x+dx,y+dy] == im[x,y] for dx,dy in
-                    ((-1,0),(1,0),(0,-1),(0,1)))}
+                if (w+x,y) in self.stable}
 
     def compare(self, source, i, shift=0):
         l, r, t, b = self.aperture(i)
@@ -72,8 +77,10 @@ class Oracle:
         # Keep the same two-percent clip/rerasterization allowance as the
         # unstressed oracle. Never let agreeing telemetry waive raster evidence.
         assert count and errors*50 <= count, (name, count, errors)
+        contours = sum(a == self.inks[0] and a == b for _,_,a,b in pairs)
+        assert contours, (name, "no visible equipment contours")
         signature = hashlib.sha256(repr(pairs).encode()).hexdigest()[:16]
-        print(f"{self.path}: {name} {count} pixels, {errors} mismatches, sha256={signature}")
+        print(f"{self.path}: {name} {count} pixels, {errors} mismatches, {contours} visible contours, sha256={signature}")
 
     def check(self):
         approach = [f for f in self.frames if f["lap"] == 0 and f["route"]>=46]
@@ -115,6 +122,7 @@ class Oracle:
             elif name == "forced-repaint":
                 assert not running(g) and f["route"] == g["route"]
             source = self.pixels(a)
+            self.witness(name+"-before", self.compare(source,a))
             pairs = self.compare(source, b, shift=12 if name == self.fault else 0)
             self.witness(name, pairs)
             # Include event-interior paints too, not just a recovered endpoint.
