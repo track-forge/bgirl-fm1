@@ -614,19 +614,30 @@ workflow's actual image parameter for isolation. Similar prompts are not image
 conditioning. Retain prompts and sanitized job receipts; never retain signed
 upload URLs or credentials. Inspect isolation before tracing actual contours.
 
-The #132 checkpoint is `assets/subway/warehouse/equipment-132/receipts.json`.
-These are real ordinary-credit Crucible outputs, not yet accepted runtime assets.
-The first isolated sheet was rejected for incomplete module coverage, stands and
-lettering. Flux Multiple discovery succeeded but generation returned HTTP 422
-`WORKFLOW_PAYLOAD_MISSING`; repairing server workflows is outside this task.
-Neither discovery nor a generated image establishes vector/LCD qualification.
-Historical venue_kit.py remains authored art and is not relabeled generated.
-Do not replace runtime gear with arbitrary inferred geometry to conceal a bad sheet.
+### #132: installed equipment
 
-The second Edit isolation also failed source acceptance: additional shaded,
-perspective cabinets replaced required four-cell modules. All three successful
-jobs are retained for reuse, including rejected sheets. Initial/final ordinary
-account balances were 41748/41744 (observed delta 4 of maximum 24; not a per-job
-billing audit). No purchase or publication occurred. No replacement geometry or
-runtime verification is claimed by this checkpoint. Further generation can reuse
-the retained concept asset; equipment source acceptance remains pending.
+Accept usable front faces individually. The four-cell sub comes from the
+Crucible concept; the twin, horn, mid, crate and deck come from the v1 Edit
+sheet. The crate reuses a single-woofer face. No v3 crop ships. See the
+[equipment ledger](../../assets/subway/warehouse/equipment-132/README.md)
+and its adjacent `traces.json` for crop bounds, omitted detail and landmarks.
+
+Offline raster contours → normalized SVGs → bridge-qualified Cyberart carts
+→ compiled recipes and headers now supply all six warehouse equipment sprites.
+Check the six `venue_{sub,twin,horn,mid,crate,deck}.svg` files with
+`tools/prove_subway_cart.mjs` as described in the ledger, then run
+`tools/subway_art.sh --check` for freshness. Native LCD checks cover
+mounts and emitter contacts; the capacity bound is 188/192 strokes. These
+checks do not replace browser playback or human LCD art approval. Historical
+`venue_kit.py` art remains hand-authored.
+
+### Generation history
+
+Neither isolation sheet worked as a complete kit. The first included stands
+and lettering and lacked some modules; the second substituted shaded,
+perspective cabinets for the four-cell sub. Per-face selection above supersedes
+those whole-sheet rejections. Trace visible edges rather than inventing missing
+geometry. Flux Multiple discovery succeeded but submission returned HTTP 422
+`WORKFLOW_PAYLOAD_MISSING`. The three successful outputs and sanitized
+`receipts.json` remain in the equipment directory. Observed ordinary-credit
+delta: 4 of 24, not a per-job billing audit. No purchase or social posting.
