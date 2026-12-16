@@ -4,6 +4,12 @@
 #include "subway_art_bolt.h"
 #include "subway_art_crown.h"
 #include "subway_art_record.h"
+#include "subway_art_venue_abstract.h"
+#include "subway_art_venue_acid.h"
+#include "subway_art_venue_cassette.h"
+#include "subway_art_venue_crownfly.h"
+#include "subway_art_venue_pirate.h"
+#include "subway_art_venue_raven.h"
 typedef struct { int8_t frame[4]; } cfa_mount;
 typedef struct { const cfa_mount *mount; const cfa_recipe *const *variants; uint8_t count; } cfa_mount_slot;
 enum { sw_poster_max_strokes = 8 };
@@ -14,6 +20,27 @@ static const cfa_recipe *const sw_poster_variants[] = {
     &sw_record_recipe,
 };
 _Static_assert(sizeof sw_bolt_segments + sizeof sw_bolt_palette + sizeof sw_crown_segments + sizeof sw_crown_palette + sizeof sw_record_segments + sizeof sw_record_palette <= 150, "catalog family bytes");
+enum { sw_venue_flyer_0_max_strokes = 8 };
+static const cfa_mount sw_venue_flyer_0 = {{-2, -2, 26, 18}};
+static const cfa_recipe *const sw_venue_flyer_0_variants[] = {
+    &sw_venue_acid_recipe,
+    &sw_venue_crownfly_recipe,
+};
+_Static_assert(sizeof sw_venue_acid_segments + sizeof sw_venue_acid_palette + sizeof sw_venue_crownfly_segments + sizeof sw_venue_crownfly_palette <= 150, "catalog family bytes");
+enum { sw_venue_flyer_1_max_strokes = 8 };
+static const cfa_mount sw_venue_flyer_1 = {{-2, -2, 26, 18}};
+static const cfa_recipe *const sw_venue_flyer_1_variants[] = {
+    &sw_venue_cassette_recipe,
+    &sw_venue_pirate_recipe,
+};
+_Static_assert(sizeof sw_venue_cassette_segments + sizeof sw_venue_cassette_palette + sizeof sw_venue_pirate_segments + sizeof sw_venue_pirate_palette <= 150, "catalog family bytes");
+enum { sw_venue_flyer_2_max_strokes = 8 };
+static const cfa_mount sw_venue_flyer_2 = {{-2, -2, 26, 18}};
+static const cfa_recipe *const sw_venue_flyer_2_variants[] = {
+    &sw_venue_abstract_recipe,
+    &sw_venue_raven_recipe,
+};
+_Static_assert(sizeof sw_venue_abstract_segments + sizeof sw_venue_abstract_palette + sizeof sw_venue_raven_segments + sizeof sw_venue_raven_palette <= 150, "catalog family bytes");
 static const ca_fm1_rect sw_face_platform = {17, 14, 48, 39};
 enum { sw_anchor_platform_x = 20, sw_anchor_platform_y = 17 };
 static const cfa_mount_slot sw_slot_platform = {
@@ -23,4 +50,19 @@ static const ca_fm1_rect sw_face_street = {3, 26, 34, 48};
 enum { sw_anchor_street_x = 6, sw_anchor_street_y = 29 };
 static const cfa_mount_slot sw_slot_street = {
     &sw_poster, sw_poster_variants, 3
+};
+static const ca_fm1_rect sw_face_venue_flyer_0 = {0, 22, 127, 67};
+enum { sw_anchor_venue_flyer_0_x = 50, sw_anchor_venue_flyer_0_y = 32 };
+static const cfa_mount_slot sw_slot_venue_flyer_0 = {
+    &sw_venue_flyer_0, sw_venue_flyer_0_variants, 2
+};
+static const ca_fm1_rect sw_face_venue_flyer_1 = {0, 22, 127, 67};
+enum { sw_anchor_venue_flyer_1_x = 50, sw_anchor_venue_flyer_1_y = 32 };
+static const cfa_mount_slot sw_slot_venue_flyer_1 = {
+    &sw_venue_flyer_1, sw_venue_flyer_1_variants, 2
+};
+static const ca_fm1_rect sw_face_venue_flyer_2 = {0, 22, 127, 67};
+enum { sw_anchor_venue_flyer_2_x = 50, sw_anchor_venue_flyer_2_y = 32 };
+static const cfa_mount_slot sw_slot_venue_flyer_2 = {
+    &sw_venue_flyer_2, sw_venue_flyer_2_variants, 2
 };

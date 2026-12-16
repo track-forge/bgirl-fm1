@@ -15,7 +15,7 @@ unset BGIRL_SUBWAY_GESTURES
 if [ "$comparison_mode" = --lighting ]; then
     base=8a39ef07cac8c7fe985650b998b0522435011770
     lighting=-DSUBWAY_LIGHTING_COMPARE
-elif [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ] ||
+elif [ "$comparison_mode" = --warehouse-venues ] || [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --generated ] || [ "$comparison_mode" = --waterfront ] ||
      [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
        { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
     paint_gate=1
@@ -25,7 +25,7 @@ elif [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --war
         base=aa0268130312f1576199c06da9616d6442729ebf
         route_profile=-DSUBWAY_WATERFRONT_COMPARE
     fi
-    if [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
+    if [ "$comparison_mode" = --warehouse-venues ] || [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
        { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
         base=8ddba226c233d396673c34e1d5a95f4dda10ded0
         if [ "$comparison_mode" = --grounded ]; then
@@ -44,6 +44,11 @@ elif [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --war
         base=c7bb1e5ba5ee8ca4736a6a684c16d0362ae43a7b
         route_profile="-DSUBWAY_WATERFRONT_COMPARE -DSUBWAY_WAREHOUSE_COMPARE"
         parent_route_place="-DSUBWAY_ROUTE_PLACE -DSUBWAY_WAREHOUSE_PARENT"
+    fi
+    if [ "$comparison_mode" = --warehouse-venues ]; then
+        base=b2c962c4db0885e9176f948c076b48c84eeac97a
+        route_profile="-DSUBWAY_WATERFRONT_COMPARE -DSUBWAY_WAREHOUSE_COMPARE"
+        parent_route_place=-DSUBWAY_ROUTE_PLACE
     fi
     if [ "$comparison_mode" = --warehouse-repair ]; then
         base=82f69a6773f3c3717572486ebd1c8830aee3d1d4
@@ -65,7 +70,7 @@ test "$parent" != "$candidate"
 test "$(git -C "$parent" rev-parse HEAD)" = "$base"
 test -z "$(git -C "$parent" status --porcelain --untracked-files=no)"
 test -z "$(git status --porcelain --untracked-files=no)"
-if [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
+if [ "$comparison_mode" = --warehouse-venues ] || [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --posters ] || [ "$comparison_mode" = --grounded ] ||
        { [ "$comparison_mode" = --transitions ] || [ "$comparison_mode" = --cutaway ]; }; then
     test -z "$(git -C "$parent" status --porcelain)"
     test -z "$(git status --porcelain)"
@@ -92,7 +97,7 @@ for variant in parent candidate; do
             "$candidate/examples/cyberart-spike/cost.c" -lm -o "$out/$variant"
     )
 done
-if [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --warehouse-repair ]; then
+if [ "$comparison_mode" = --warehouse ] || [ "$comparison_mode" = --warehouse-repair ] || [ "$comparison_mode" = --warehouse-venues ]; then
     "$out/parent" --retained-grid > "$out/parent.route"
     "$out/candidate" --retained-grid > "$out/candidate.route"
     cmp "$out/parent.route" "$out/candidate.route"

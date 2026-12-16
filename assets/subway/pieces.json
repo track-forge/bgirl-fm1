@@ -1066,5 +1066,941 @@
         ]
       }
     ]
+  },
+  {
+    "id": "venue_sub",
+    "source": "warehouse/venue_sub.svg",
+    "crop": [
+      0,
+      0,
+      40,
+      13
+    ],
+    "size": [
+      40,
+      13
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            13
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            40,
+            0
+          ],
+          [
+            40,
+            13
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            4,
+            4
+          ],
+          [
+            35,
+            4
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            5,
+            9
+          ],
+          [
+            34,
+            9
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_twin",
+    "source": "warehouse/venue_twin.svg",
+    "crop": [
+      0,
+      0,
+      32,
+      15
+    ],
+    "size": [
+      32,
+      15
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            15
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          [
+            32,
+            15
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            7
+          ],
+          [
+            8,
+            3
+          ],
+          [
+            13,
+            7
+          ],
+          [
+            8,
+            11
+          ],
+          [
+            3,
+            7
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            19,
+            7
+          ],
+          [
+            24,
+            3
+          ],
+          [
+            29,
+            7
+          ],
+          [
+            24,
+            11
+          ],
+          [
+            19,
+            7
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_horn",
+    "source": "warehouse/venue_horn.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      9
+    ],
+    "size": [
+      24,
+      9
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            9
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            24,
+            0
+          ],
+          [
+            24,
+            9
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            2
+          ],
+          [
+            10,
+            4
+          ],
+          [
+            14,
+            4
+          ],
+          [
+            21,
+            2
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            7
+          ],
+          [
+            10,
+            4
+          ],
+          [
+            14,
+            4
+          ],
+          [
+            21,
+            7
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_mid",
+    "source": "warehouse/venue_mid.svg",
+    "crop": [
+      0,
+      0,
+      26,
+      12
+    ],
+    "size": [
+      26,
+      12
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            12
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            26,
+            0
+          ],
+          [
+            26,
+            12
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            3
+          ],
+          [
+            22,
+            3
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            6
+          ],
+          [
+            22,
+            6
+          ]
+        ]
+      },
+      {
+        "paths": [
+          3
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            3,
+            9
+          ],
+          [
+            22,
+            9
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_crate",
+    "source": "warehouse/venue_crate.svg",
+    "crop": [
+      0,
+      0,
+      32,
+      10
+    ],
+    "size": [
+      32,
+      10
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            10
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            32,
+            0
+          ],
+          [
+            32,
+            10
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            2,
+            1
+          ],
+          [
+            30,
+            9
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            2,
+            9
+          ],
+          [
+            30,
+            1
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_steel",
+    "source": "warehouse/venue_steel.svg",
+    "crop": [
+      0,
+      0,
+      28,
+      12
+    ],
+    "size": [
+      28,
+      12
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            0,
+            11
+          ],
+          [
+            9,
+            1
+          ],
+          [
+            27,
+            1
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            6,
+            11
+          ],
+          [
+            13,
+            4
+          ],
+          [
+            27,
+            4
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#a29cbe",
+        "points": [
+          [
+            13,
+            11
+          ],
+          [
+            19,
+            7
+          ],
+          [
+            27,
+            7
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_acid",
+    "source": "warehouse/venue_acid.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            4,
+            8
+          ],
+          [
+            12,
+            1
+          ],
+          [
+            21,
+            8
+          ],
+          [
+            12,
+            15
+          ],
+          [
+            4,
+            8
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            8,
+            6
+          ],
+          [
+            9,
+            6
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            15,
+            6
+          ],
+          [
+            16,
+            6
+          ]
+        ]
+      },
+      {
+        "paths": [
+          3
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            9,
+            10
+          ],
+          [
+            15,
+            10
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_crownfly",
+    "source": "warehouse/venue_crownfly.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            3,
+            4
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            12,
+            3
+          ],
+          [
+            16,
+            8
+          ],
+          [
+            21,
+            4
+          ],
+          [
+            18,
+            13
+          ],
+          [
+            6,
+            13
+          ],
+          [
+            3,
+            4
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_abstract",
+    "source": "warehouse/venue_abstract.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            3,
+            12
+          ],
+          [
+            8,
+            3
+          ],
+          [
+            12,
+            12
+          ],
+          [
+            17,
+            3
+          ],
+          [
+            21,
+            12
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            5,
+            8
+          ],
+          [
+            19,
+            8
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_cassette",
+    "source": "warehouse/venue_cassette.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            3,
+            4
+          ],
+          [
+            21,
+            4
+          ],
+          [
+            21,
+            13
+          ],
+          [
+            3,
+            13
+          ],
+          [
+            3,
+            4
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            7,
+            10
+          ],
+          [
+            9,
+            7
+          ],
+          [
+            15,
+            7
+          ],
+          [
+            17,
+            10
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_pirate",
+    "source": "warehouse/venue_pirate.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            12,
+            13
+          ],
+          [
+            12,
+            6
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            6,
+            10
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            6,
+            2
+          ]
+        ]
+      },
+      {
+        "paths": [
+          2
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            18,
+            10
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            18,
+            2
+          ]
+        ]
+      },
+      {
+        "paths": [
+          3
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            7,
+            14
+          ],
+          [
+            17,
+            14
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "venue_raven",
+    "source": "warehouse/venue_raven.svg",
+    "crop": [
+      0,
+      0,
+      24,
+      16
+    ],
+    "size": [
+      24,
+      16
+    ],
+    "maxSnap": 0.1,
+    "features": [
+      {
+        "paths": [
+          0
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            3,
+            13
+          ],
+          [
+            9,
+            8
+          ],
+          [
+            11,
+            3
+          ],
+          [
+            17,
+            3
+          ],
+          [
+            23,
+            8
+          ],
+          [
+            16,
+            9
+          ],
+          [
+            12,
+            14
+          ]
+        ]
+      },
+      {
+        "paths": [
+          1
+        ],
+        "stroke": "#ffe096",
+        "points": [
+          [
+            15,
+            5
+          ],
+          [
+            16,
+            5
+          ]
+        ]
+      }
+    ]
   }
 ]

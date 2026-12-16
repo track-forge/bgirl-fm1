@@ -361,6 +361,534 @@
           "sha256": "04121da0e11169e4762065e82dcc575957b49d1483ee536bd01beb48bf462401"
         }
       ]
+    },
+    {
+      "id": "venue_sub",
+      "version": 1,
+      "recipe": "venue_sub",
+      "bounds": [
+        0,
+        0,
+        40,
+        13
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_sub.svg",
+          "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+        },
+        {
+          "path": "venue_sub.svg",
+          "sha256": "66affb43763279ee4bf74de7d26639fa51abbd554de89976d735cb52264b7285"
+        },
+        {
+          "path": "venue_sub.cart.json",
+          "sha256": "bab4e8937493c3b1b1df9254d1105531e90dc133769e14fd19ded8a97debc55e"
+        },
+        {
+          "path": "venue_sub.recipe.json",
+          "sha256": "3334b0910584ae386eb66ad9ce7dd759ce0f5a1e3ad86b7da912ec929d29415f"
+        }
+      ]
+    },
+    {
+      "id": "venue_twin",
+      "version": 1,
+      "recipe": "venue_twin",
+      "bounds": [
+        0,
+        0,
+        32,
+        15
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_twin.svg",
+          "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
+        },
+        {
+          "path": "venue_twin.svg",
+          "sha256": "1db3a287c4951d5ef212caf59e007806d277ba9813672a6cfed1b8390bcf75ee"
+        },
+        {
+          "path": "venue_twin.cart.json",
+          "sha256": "1b7e9dff4bff34796910061bcc516faec7a365ac9d9c1f16af5d25023315099a"
+        },
+        {
+          "path": "venue_twin.recipe.json",
+          "sha256": "e736dfafd971e4b197583acf64e29cb673b245249d791ae5593c3cb465c878fd"
+        }
+      ]
+    },
+    {
+      "id": "venue_horn",
+      "version": 1,
+      "recipe": "venue_horn",
+      "bounds": [
+        0,
+        0,
+        24,
+        9
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_horn.svg",
+          "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+        },
+        {
+          "path": "venue_horn.svg",
+          "sha256": "5419f647bd01bd0672dbb96ed6e2608f62c6e0cf7b712ffda5cc2d05b190b77b"
+        },
+        {
+          "path": "venue_horn.cart.json",
+          "sha256": "1f641dfafbffa81ebc5a2fa207690d848d31d9fa7214de38d035aec7cdbe6c83"
+        },
+        {
+          "path": "venue_horn.recipe.json",
+          "sha256": "9e95d87d9be65a3c38f204f6bc6ac64b4c034f2b9b90265403913918511e99ab"
+        }
+      ]
+    },
+    {
+      "id": "venue_mid",
+      "version": 1,
+      "recipe": "venue_mid",
+      "bounds": [
+        0,
+        0,
+        26,
+        12
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_mid.svg",
+          "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+        },
+        {
+          "path": "venue_mid.svg",
+          "sha256": "ac525d609dabd173b98215375471e180611daffc1208d3eccac75e124c3c8ef2"
+        },
+        {
+          "path": "venue_mid.cart.json",
+          "sha256": "f06dbf3dd5f45a9c65d383cb038989a215d50c58ccc336bed8a330ebf2a557e5"
+        },
+        {
+          "path": "venue_mid.recipe.json",
+          "sha256": "4b8eedc8bb37e0a419e817a0eac9360f5a2b31df487bb7c7cc9bfe19f5a302f9"
+        }
+      ]
+    },
+    {
+      "id": "venue_crate",
+      "version": 1,
+      "recipe": "venue_crate",
+      "bounds": [
+        0,
+        0,
+        32,
+        10
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_crate.svg",
+          "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+        },
+        {
+          "path": "venue_crate.svg",
+          "sha256": "bdfbdb86d5937f383139d8b740d1d22877678c74d1b5f99ced11c981b8bf085f"
+        },
+        {
+          "path": "venue_crate.cart.json",
+          "sha256": "92e79b9337cd66528987493d9f616bd8bfc923c6755b4fc324be5bf69b2764b8"
+        },
+        {
+          "path": "venue_crate.recipe.json",
+          "sha256": "d2369a42778c7b26d601c421ab7e86f667602aafd57a6c9411c14b7c1f4c5370"
+        }
+      ]
+    },
+    {
+      "id": "venue_steel",
+      "version": 1,
+      "recipe": "venue_steel",
+      "bounds": [
+        0,
+        0,
+        28,
+        12
+      ],
+      "family": "venue_equipment",
+      "surface": "architecture",
+      "palette": "structural",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_steel.svg",
+          "sha256": "b220c13e3ae8c8f33667030d5467861ca4cdf065b7f6bdd1f389d530ff5d7415"
+        },
+        {
+          "path": "venue_steel.svg",
+          "sha256": "b220c13e3ae8c8f33667030d5467861ca4cdf065b7f6bdd1f389d530ff5d7415"
+        },
+        {
+          "path": "venue_steel.cart.json",
+          "sha256": "d7303ca76b2ed2c0ce2da61da840051f5db5268e3a3e78c7cd8ac24f1a7cb007"
+        },
+        {
+          "path": "venue_steel.recipe.json",
+          "sha256": "15dc8aa7648d0ee766af9a0693105c1ccb24a8c7c4da8751c5233c38974e9c6c"
+        }
+      ]
+    },
+    {
+      "id": "venue_acid",
+      "version": 1,
+      "recipe": "venue_acid",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_0",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_acid.svg",
+          "sha256": "f36b9b321f569e079a2c21d60289684b3ad4655e3327f91642e741536132d83c"
+        },
+        {
+          "path": "venue_acid.svg",
+          "sha256": "f36b9b321f569e079a2c21d60289684b3ad4655e3327f91642e741536132d83c"
+        },
+        {
+          "path": "venue_acid.cart.json",
+          "sha256": "eef26c9e1d3898c93f40629bb32cffe57d32ad27b54b52dfcb3717b8425ab686"
+        },
+        {
+          "path": "venue_acid.recipe.json",
+          "sha256": "f6431947bf5110aa5ccab00108733290646379dcfe9226fcb5d76333e5e5430d"
+        }
+      ]
+    },
+    {
+      "id": "venue_crownfly",
+      "version": 1,
+      "recipe": "venue_crownfly",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_0",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_crownfly.svg",
+          "sha256": "72d3363c485c9342b17ba07780518b26fa0b61e4ff92c20a251fd200d7f4f9f4"
+        },
+        {
+          "path": "venue_crownfly.svg",
+          "sha256": "72d3363c485c9342b17ba07780518b26fa0b61e4ff92c20a251fd200d7f4f9f4"
+        },
+        {
+          "path": "venue_crownfly.cart.json",
+          "sha256": "9262ef4d20d4bcf05f2bc8391deca152c7bd0a732c7b1b8e2f6f379400ede64d"
+        },
+        {
+          "path": "venue_crownfly.recipe.json",
+          "sha256": "f94dbd2be216afdffd9ff91ff0d2880d428d33a367c176c6c3726a225b85015a"
+        }
+      ]
+    },
+    {
+      "id": "venue_abstract",
+      "version": 1,
+      "recipe": "venue_abstract",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_2",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_abstract.svg",
+          "sha256": "f21c71e64b2ca677e3e899505a6b312ce951b7d5c8d7afcb9e95192e42188662"
+        },
+        {
+          "path": "venue_abstract.svg",
+          "sha256": "f21c71e64b2ca677e3e899505a6b312ce951b7d5c8d7afcb9e95192e42188662"
+        },
+        {
+          "path": "venue_abstract.cart.json",
+          "sha256": "e0d4ba98bdd5071eccd6b17192ec7a6db3c25662ebea2ec7072ba919d082175d"
+        },
+        {
+          "path": "venue_abstract.recipe.json",
+          "sha256": "168ea53214638911a461b1e15927929bda1de5449b27fbea2cd0af543b619768"
+        }
+      ]
+    },
+    {
+      "id": "venue_cassette",
+      "version": 1,
+      "recipe": "venue_cassette",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_1",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_cassette.svg",
+          "sha256": "6e6b9a90daba877eb421013fc06201f740e139d1b51b13cd57916b91611159a2"
+        },
+        {
+          "path": "venue_cassette.svg",
+          "sha256": "6e6b9a90daba877eb421013fc06201f740e139d1b51b13cd57916b91611159a2"
+        },
+        {
+          "path": "venue_cassette.cart.json",
+          "sha256": "2a48256b67c100b121b3097167eae6c91a07cd995c7cfae801227440aac358fb"
+        },
+        {
+          "path": "venue_cassette.recipe.json",
+          "sha256": "949a274f3a3c2581bbdbe280432028721145a423fb7e0400c9657060e3c1ed02"
+        }
+      ]
+    },
+    {
+      "id": "venue_pirate",
+      "version": 1,
+      "recipe": "venue_pirate",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_1",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_pirate.svg",
+          "sha256": "dcfe83276abf75908afb4aa5762d455f182de5dae821674696ba5d586e1d0987"
+        },
+        {
+          "path": "venue_pirate.svg",
+          "sha256": "dcfe83276abf75908afb4aa5762d455f182de5dae821674696ba5d586e1d0987"
+        },
+        {
+          "path": "venue_pirate.cart.json",
+          "sha256": "8f1c5d553b036502ace6e3a246d7fea5bd0b5b4fadd234b0ecc59879d6dc9340"
+        },
+        {
+          "path": "venue_pirate.recipe.json",
+          "sha256": "54aef221ff441a98f418cf018ff83cc28b8a55184bd0f421625570a04dd6e4af"
+        }
+      ]
+    },
+    {
+      "id": "venue_raven",
+      "version": 1,
+      "recipe": "venue_raven",
+      "bounds": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "family": "venue_flyer_2",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "provenance": [
+        {
+          "path": "warehouse/venue_kit.py",
+          "sha256": "a696b1f1fed18ca70cd8aded1bdd1b8fe586241fd98a481e4661b352036f7628"
+        },
+        {
+          "path": "warehouse/venue-inspection.txt",
+          "sha256": "f117c9400fc467c7ebf53eb23da48e2ab16f7d8d311225a5464224af8d29eec9"
+        },
+        {
+          "path": "warehouse/venue-sheet.png",
+          "sha256": "48c82c3e81be4c610306f86da9c0160b9f05730d6e7af4d3ae3fcca28ff494d9"
+        },
+        {
+          "path": "warehouse/venue_raven.svg",
+          "sha256": "fc9944cf513e01d1a78eb7708cc40373daf985774de11e3fe8c4224d738b2a18"
+        },
+        {
+          "path": "venue_raven.svg",
+          "sha256": "fc9944cf513e01d1a78eb7708cc40373daf985774de11e3fe8c4224d738b2a18"
+        },
+        {
+          "path": "venue_raven.cart.json",
+          "sha256": "f973cd74281dd18c433c041dbacab73fbf01a08e99ae6598003953ada9d7d1a3"
+        },
+        {
+          "path": "venue_raven.recipe.json",
+          "sha256": "f1ac41b51049b27226b5aa581671e9acfdf8b5a0b1f62e0adb61167d05e07041"
+        }
+      ]
     }
   ],
   "props": [
@@ -389,6 +917,90 @@
       "maxStrokes": 8,
       "maxAssetBytes": 150,
       "family": "poster",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    },
+    {
+      "id": "venue_flyer_0",
+      "frame": [
+        -2,
+        -2,
+        26,
+        18
+      ],
+      "content": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "anchor": "top-left",
+      "orientation": "front",
+      "clip": "surface-and-viewport",
+      "scale": [
+        1,
+        1
+      ],
+      "layer": "midground",
+      "maxStrokes": 8,
+      "maxAssetBytes": 150,
+      "family": "venue_flyer_0",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    },
+    {
+      "id": "venue_flyer_1",
+      "frame": [
+        -2,
+        -2,
+        26,
+        18
+      ],
+      "content": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "anchor": "top-left",
+      "orientation": "front",
+      "clip": "surface-and-viewport",
+      "scale": [
+        1,
+        1
+      ],
+      "layer": "midground",
+      "maxStrokes": 8,
+      "maxAssetBytes": 150,
+      "family": "venue_flyer_1",
+      "surface": "wall_mounted",
+      "palette": "accent"
+    },
+    {
+      "id": "venue_flyer_2",
+      "frame": [
+        -2,
+        -2,
+        26,
+        18
+      ],
+      "content": [
+        0,
+        0,
+        24,
+        16
+      ],
+      "anchor": "top-left",
+      "orientation": "front",
+      "clip": "surface-and-viewport",
+      "scale": [
+        1,
+        1
+      ],
+      "layer": "midground",
+      "maxStrokes": 8,
+      "maxAssetBytes": 150,
+      "family": "venue_flyer_2",
       "surface": "wall_mounted",
       "palette": "accent"
     }
@@ -433,6 +1045,66 @@
         6,
         29
       ]
+    },
+    {
+      "id": "venue_flyer_0",
+      "prop": "venue_flyer_0",
+      "layer": "midground",
+      "scale": 1,
+      "family": "venue_flyer_0",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "parent": "warehouse_wall",
+      "rect": [
+        0,
+        22,
+        127,
+        67
+      ],
+      "origin": [
+        50,
+        32
+      ]
+    },
+    {
+      "id": "venue_flyer_1",
+      "prop": "venue_flyer_1",
+      "layer": "midground",
+      "scale": 1,
+      "family": "venue_flyer_1",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "parent": "warehouse_wall",
+      "rect": [
+        0,
+        22,
+        127,
+        67
+      ],
+      "origin": [
+        50,
+        32
+      ]
+    },
+    {
+      "id": "venue_flyer_2",
+      "prop": "venue_flyer_2",
+      "layer": "midground",
+      "scale": 1,
+      "family": "venue_flyer_2",
+      "surface": "wall_mounted",
+      "palette": "accent",
+      "parent": "warehouse_wall",
+      "rect": [
+        0,
+        22,
+        127,
+        67
+      ],
+      "origin": [
+        50,
+        32
+      ]
     }
   ],
   "parents": [
@@ -454,6 +1126,16 @@
         23,
         63,
         78
+      ]
+    },
+    {
+      "id": "warehouse_wall",
+      "surface": "wall_mounted",
+      "bounds": [
+        0,
+        22,
+        127,
+        67
       ]
     }
   ]
